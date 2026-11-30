@@ -837,3 +837,7 @@ $router->get('/rss/{key}/torrents/{id:\d+}/telecharger', [RssController::class, 
 // ─── Webhook Stripe (signature, pas de session ni CSRF) ──────────────
 
 $router->post('/webhooks/stripe', [DonationWebhookController::class, 'handle'])->setName('webhooks.stripe');
+
+// Compatibilité avec les liens des actualités déjà diffusés.
+$router->get('/annonces', [PublicAnnouncementController::class, 'index']);
+$router->get('/annonces/{id:\d+}', [PublicAnnouncementController::class, 'show']);
