@@ -1,0 +1,59 @@
+/**
+ * Recherche avancée du catalogue : formulaire de filtres.
+ *
+ * Les sections du formulaire se rangent en grille quand la place le permet ;
+ * les actions restent pleine largeur sous les champs.
+ */
+
+.advanced-search {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+}
+
+.advanced-search__section {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+}
+
+@media (min-width: 640px) {
+    .advanced-search__section {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 960px) {
+    .advanced-search__section {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.advanced-search__legend {
+    grid-column: 1 / -1;
+    padding: 0 var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.advanced-search__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.advanced-search .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}

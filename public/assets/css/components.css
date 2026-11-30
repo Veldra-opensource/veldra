@@ -1,0 +1,1543 @@
+/**
+ * Bibliothèque de composants.
+ *
+ * Chaque bloc correspond à un partiel de views/components/ : le HTML n'est
+ * écrit qu'une fois, et le style vit ici. Aucune règle ne doit cibler une page
+ * précise — c'est le rôle des feuilles de page.
+ */
+
+/* --- Boutons -------------------------------------------------------------- */
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--easing),
+                border-color var(--duration-fast) var(--easing),
+                box-shadow var(--duration-fast) var(--easing),
+                transform var(--duration-fast) var(--easing);
+}
+
+.button:active {
+    transform: translateY(1px);
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.button--primary {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    color: var(--color-text-inverse);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--color-primary) 28%, transparent);
+}
+
+.button--primary:hover {
+    color: var(--color-text-inverse);
+    box-shadow: 0 10px 26px color-mix(in srgb, var(--color-primary) 40%, transparent);
+}
+
+.button--ghost {
+    border-color: var(--color-border);
+    background-color: transparent;
+    color: var(--color-text);
+}
+
+.button--ghost:hover {
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+}
+
+.button--danger {
+    border-color: var(--color-border);
+    background-color: transparent;
+    color: var(--color-danger);
+}
+
+.button--danger:hover {
+    border-color: var(--color-danger);
+    background-color: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    color: var(--color-danger);
+}
+
+.button--subtle {
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+}
+
+.button--subtle:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-surface-raised));
+}
+
+.button--icon {
+    padding: var(--space-2);
+}
+
+.button--block {
+    width: 100%;
+}
+
+.button--small {
+    padding: var(--space-1) var(--space-3);
+    font-size: 0.875rem;
+}
+
+.button__icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* --- Cartes --------------------------------------------------------------- */
+
+.card {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+    transition: border-color var(--duration-base) var(--easing),
+                transform var(--duration-base) var(--easing),
+                box-shadow var(--duration-base) var(--easing);
+}
+
+.card--interactive:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border));
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+/* Carte mise en avant : liseré lumineux sur l'arête haute. */
+.card--featured {
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(30rem 16rem at 100% 0%, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 70%),
+        var(--color-surface);
+}
+
+.card--featured::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 10%;
+    width: 80%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-primary), transparent);
+}
+
+.card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+/* Un en-tête réduit à sa seule action garde le bouton à droite, là où l'œil
+   le cherche. Le titre, lui, reste à gauche : la règle l'exclut explicitement,
+   faute de quoi elle repousserait à droite le titre de toute carte dépourvue
+   de bouton — c'est-à-dire la plupart. */
+.card__header > :only-child:not(.card__title) {
+    margin-left: auto;
+}
+
+/* Compte-rendu discret à droite du titre : « 7 obtenus sur 45 ». */
+.card__meta {
+    margin-left: auto;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.card__title {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.card__body {
+    flex: 1;
+}
+
+.card__footer {
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+}
+
+/* --- Carte statistique ---------------------------------------------------- */
+
+.stat {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.stat__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-md);
+    background-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
+    color: var(--color-primary);
+}
+
+.stat__icon svg {
+    width: 1.375rem;
+    height: 1.375rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.stat__icon--success { background-color: color-mix(in srgb, var(--color-success) 15%, transparent); color: var(--color-success); }
+.stat__icon--info    { background-color: color-mix(in srgb, var(--color-info) 15%, transparent);    color: var(--color-info); }
+.stat__icon--accent  { background-color: color-mix(in srgb, var(--color-accent) 15%, transparent);  color: var(--color-accent); }
+.stat__icon--warning { background-color: color-mix(in srgb, var(--color-warning) 15%, transparent); color: var(--color-warning); }
+.stat__icon--danger  { background-color: color-mix(in srgb, var(--color-danger) 15%, transparent);  color: var(--color-danger); }
+.stat__icon--neutral { background-color: var(--color-surface-raised); color: var(--color-text-muted); }
+
+.stat__content {
+    min-width: 0;
+}
+
+.stat__label {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.stat__value {
+    font-family: var(--font-mono);
+    font-size: 1.375rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+}
+
+.stat__hint {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+/* Indicateur cliquable : l'ancre reprend la présentation de la div, seul le
+ * libellé signale l'interactivité. */
+.stat--link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.stat--link:hover .stat__label {
+    color: var(--color-primary);
+}
+
+/* --- Badges --------------------------------------------------------------- */
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0.125rem var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-full);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.badge--role {
+    /* La couleur du rôle vient de la base : la vue la passe par une variable
+       plutôt que par un style en ligne, interdit par la CSP. */
+    border-color: color-mix(in srgb, var(--badge-color, var(--color-primary)) 45%, transparent);
+    background-color: color-mix(in srgb, var(--badge-color, var(--color-primary)) 15%, transparent);
+    color: var(--badge-color, var(--color-primary));
+}
+
+.badge--success { background-color: color-mix(in srgb, var(--color-success) 15%, transparent); color: var(--color-success); }
+.badge--warning { background-color: color-mix(in srgb, var(--color-warning) 15%, transparent); color: var(--color-warning); }
+.badge--danger  { background-color: color-mix(in srgb, var(--color-danger) 15%, transparent);  color: var(--color-danger); }
+.badge--info    { background-color: color-mix(in srgb, var(--color-info) 15%, transparent);    color: var(--color-info); }
+.badge--accent  { background-color: color-mix(in srgb, var(--color-accent) 15%, transparent);  color: var(--color-accent); }
+.badge--neutral { background-color: var(--color-surface-raised); color: var(--color-text-muted); }
+
+/* --- Infobulle --------------------------------------------------------------
+   Étiquette au survol, en CSS seul : `data-tooltip` porte le texte, aucune
+   balise supplémentaire n'est nécessaire. L'attribut n'est qu'un doublon
+   visuel — l'accessibilité reste portée par `aria-label` sur l'élément. */
+
+[data-tooltip] {
+    position: relative;
+}
+
+[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + var(--space-2));
+    left: 50%;
+    z-index: 20;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    /* Fond contrasté plutôt qu'une surface du thème : l'étiquette doit rester
+       lisible au-dessus d'un panneau déroulant, qui est déjà une surface. */
+    background-color: var(--color-text);
+    box-shadow: var(--shadow-md);
+    color: var(--color-text-inverse);
+    font-size: 0.75rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, var(--space-1));
+    transition:
+        opacity var(--duration-fast) var(--easing),
+        transform var(--duration-fast) var(--easing);
+}
+
+[data-tooltip]:hover::after,
+[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+/* Près du bord droit, l'étiquette s'aligne sur l'élément plutôt que de déborder. */
+[data-tooltip][data-tooltip-align="end"]::after {
+    left: auto;
+    right: 0;
+    transform: translate(0, var(--space-1));
+}
+
+[data-tooltip][data-tooltip-align="end"]:hover::after,
+[data-tooltip][data-tooltip-align="end"]:focus-visible::after {
+    transform: translate(0, 0);
+}
+
+/* Placement à gauche : au-dessus d'une liste, l'étiquette masquerait le texte
+   même qu'elle commente. */
+[data-tooltip][data-tooltip-align="start"]::after {
+    top: 50%;
+    right: calc(100% + var(--space-2));
+    bottom: auto;
+    left: auto;
+    transform: translate(calc(-1 * var(--space-1)), -50%);
+}
+
+[data-tooltip][data-tooltip-align="start"]:hover::after,
+[data-tooltip][data-tooltip-align="start"]:focus-visible::after {
+    transform: translate(0, -50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-tooltip]::after {
+        transition: none;
+    }
+}
+
+/* --- Barre de progression -------------------------------------------------- */
+
+.progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.progress__meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    font-size: 0.8125rem;
+}
+
+.progress__value {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-muted);
+}
+
+.progress__track {
+    position: relative;
+    height: 0.5rem;
+    overflow: hidden;
+    border-radius: var(--radius-full);
+    background-color: var(--color-surface-raised);
+}
+
+.progress__bar {
+    height: 100%;
+    border-radius: var(--radius-full);
+    background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+    /* La largeur est pilotée par une variable posée par la vue : elle évite
+       un attribut style, que la CSP bloquerait. */
+    width: calc(var(--progress, 0) * 1%);
+    transition: width 900ms var(--easing);
+}
+
+.progress__bar--success { background: linear-gradient(90deg, var(--color-success), var(--color-accent)); }
+.progress__bar--warning { background: linear-gradient(90deg, var(--color-warning), var(--color-danger)); }
+
+/* --- Jauge circulaire ------------------------------------------------------ */
+
+/*
+ * Utilisée pour le ratio. Le dégradé conique dessine l'arc, le disque central
+ * ménage la place du chiffre.
+ */
+.gauge {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 8.5rem;
+    height: 8.5rem;
+    border-radius: var(--radius-full);
+    background: conic-gradient(
+        var(--gauge-color, var(--color-primary)) calc(var(--gauge, 0) * 1%),
+        var(--color-surface-raised) 0
+    );
+    transition: background 900ms var(--easing);
+}
+
+.gauge::before {
+    content: "";
+    position: absolute;
+    inset: 0.625rem;
+    border-radius: var(--radius-full);
+    background-color: var(--color-surface);
+}
+
+.gauge__content {
+    position: relative;
+    text-align: center;
+}
+
+.gauge__value {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 2rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    color: var(--gauge-color, var(--color-primary));
+}
+
+.gauge__label {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* --- Menu déroulant -------------------------------------------------------- */
+
+/*
+ * Ancrage des menus déroulants.
+ *
+ * Le sélecteur d'attribut double la classe : sans ancêtre positionné, un
+ * panneau absolu se place par rapport à la page entière — il apparaît en bas
+ * du document et en allonge la hauteur. Cibler l'attribut garantit qu'un menu
+ * ajouté plus tard soit ancré même si la classe est oubliée.
+ */
+.dropdown-host,
+[data-component="dropdown"] {
+    position: relative;
+}
+
+.dropdown {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    right: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    min-width: 14rem;
+    padding: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-raised);
+    box-shadow: var(--shadow-md);
+    animation: drop-in var(--duration-base) var(--easing);
+
+}
+
+.dropdown[hidden] {
+    display: none;
+}
+
+.dropdown--notifications {
+    width: 22rem;
+    max-width: calc(100vw - 2 * var(--space-4));
+}
+
+.dropdown--notifications .dropdown__item-text {
+    overflow-wrap: anywhere;
+}
+
+/*
+ * Sur téléphone, la cloche n'est pas au bord droit : ancré sur elle, le panneau
+ * déborderait à gauche. Il s'aligne alors sur l'écran, sous la barre du haut.
+ */
+@media (max-width: 40rem) {
+    .dropdown--notifications {
+        position: fixed;
+        top: var(--notifications-top, 4.5rem);
+        right: var(--space-4);
+        left: var(--space-4);
+        width: auto;
+        max-height: 70vh;
+        overflow-y: auto;
+    }
+}
+
+/*
+ * Aucun `overflow` sur le panneau : il découperait les sous-menus qui s'ouvrent
+ * à l'extérieur, comme le sélecteur de thème. Une liste susceptible de grandir
+ * borne sa propre hauteur — voir .members__list.
+ */
+
+.dropdown__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.875rem;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--easing);
+}
+
+.dropdown__item:hover {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+}
+
+.dropdown__item--danger {
+    color: var(--color-danger);
+}
+
+.dropdown__separator {
+    height: 1px;
+    margin: var(--space-1) 0;
+    background-color: var(--color-border);
+}
+
+.dropdown__header {
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: var(--space-1);
+}
+
+.dropdown__label {
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* --- Menu thème (sous-menu au survol) -------------------------------------- */
+
+.theme-menu {
+    position: relative;
+}
+
+.theme-menu__trigger {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.875rem;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--easing);
+}
+
+.theme-menu__trigger:hover,
+.theme-menu:is(:hover, :focus-within) .theme-menu__trigger {
+    background-color: var(--color-surface);
+}
+
+.theme-menu__label {
+    flex: 1;
+}
+
+.theme-menu__chevron {
+    width: 1rem;
+    height: 1rem;
+    color: var(--color-text-muted);
+    transition: transform var(--duration-fast) var(--easing);
+}
+
+.theme-menu:is(:hover, :focus-within) .theme-menu__chevron {
+    transform: rotate(90deg);
+}
+
+.theme-submenu {
+    position: absolute;
+    top: 0;
+    right: 100%;
+    z-index: 61;
+    display: none;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    margin-right: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-raised);
+    box-shadow: var(--shadow-md);
+    animation: drop-in var(--duration-base) var(--easing);
+
+}
+
+.theme-menu:is(:hover, :focus-within) .theme-submenu {
+    display: grid;
+}
+
+.theme-submenu__mode {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-1);
+}
+
+.theme-mode {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.75rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--easing), color var(--duration-fast) var(--easing);
+}
+
+.theme-mode:hover {
+    color: var(--color-text);
+}
+
+.theme-mode--active,
+.theme-mode[aria-checked="true"] {
+    border-color: var(--color-primary);
+    color: var(--color-text);
+}
+
+.theme-submenu__field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    font-size: 0.875rem;
+}
+
+.theme-submenu__field input[type="color"] {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: none;
+    cursor: pointer;
+}
+
+.theme-submenu__reset {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--easing), border-color var(--duration-fast) var(--easing);
+}
+
+.theme-submenu__reset:hover {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+}
+
+.theme-submenu__reset-icon {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* --- Avatar ---------------------------------------------------------------- */
+/* Carré aux angles adoucis, comme la marque du site : un cercle rogne les
+ * bords d'une image qu'on a choisie, et deux formes différentes côte à côte
+ * dans la même barre donnaient un ensemble bancal. */
+
+.avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: var(--avatar-size, 2rem);
+    height: var(--avatar-size, 2rem);
+    border-radius: var(--radius-md);
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    color: var(--color-text-inverse);
+    font-weight: 700;
+    object-fit: cover;
+    overflow: hidden;
+}
+
+.avatar--lg { --avatar-size: 4.5rem; font-size: 1.5rem; border-radius: var(--radius-lg); }
+.avatar--xl { --avatar-size: 6rem; font-size: 2rem; border-radius: var(--radius-lg); }
+
+/* --- Alertes --------------------------------------------------------------- */
+
+.alert {
+    display: flex;
+    gap: var(--space-3);
+    margin-bottom: var(--space-6);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-inline-start-width: 3px;
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    animation: fade-rise var(--duration-base) var(--easing);
+}
+
+.alert--success { border-inline-start-color: var(--color-success); }
+.alert--info    { border-inline-start-color: var(--color-info); }
+.alert--warning { border-inline-start-color: var(--color-warning); }
+.alert--danger  { border-inline-start-color: var(--color-danger); }
+.alert--freeleech { border-inline-start-color: var(--color-primary); }
+
+/* L'événement d'upload prend la couleur d'accent : distinct du freeleech, qui
+   porte celle du site, sans introduire de teinte étrangère à la palette. */
+.alert--upload-event { border-inline-start-color: var(--color-accent); }
+
+/* --- Champs de formulaire --------------------------------------------------- */
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.field__label {
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.field__required {
+    margin-inline-start: var(--space-1);
+    color: var(--color-danger);
+}
+
+.field__input {
+    padding: var(--space-2) var(--space-3);
+    background-color: var(--color-background);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    font: inherit;
+    transition: border-color var(--duration-fast) var(--easing),
+                box-shadow var(--duration-fast) var(--easing);
+}
+
+.field__input:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+    outline: none;
+}
+
+.field__hint {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.field__error {
+    color: var(--color-danger);
+    font-size: 0.8125rem;
+}
+
+.field--invalid .field__input {
+    border-color: var(--color-danger);
+}
+
+.field--invalid .field__input:focus {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 25%, transparent);
+}
+
+.field--checkbox {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.field--checkbox .field__label {
+    font-weight: 400;
+}
+
+.field__checkbox {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--color-primary);
+}
+
+/* --- Recherche globale ------------------------------------------------------ */
+
+.search {
+    position: relative;
+    flex: 1;
+    max-width: 32rem;
+}
+
+.search__input {
+    width: 100%;
+    padding: var(--space-2) var(--space-3) var(--space-2) 2.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.9375rem;
+    transition: border-color var(--duration-fast) var(--easing),
+                box-shadow var(--duration-fast) var(--easing);
+}
+
+.search__input:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+    outline: none;
+}
+
+.search__icon {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: var(--space-3);
+    width: 1.125rem;
+    height: 1.125rem;
+    transform: translateY(-50%);
+    color: var(--color-text-muted);
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+.search__shortcut {
+    position: absolute;
+    top: 50%;
+    inset-inline-end: var(--space-2);
+    padding: 0 var(--space-2);
+    transform: translateY(-50%);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    pointer-events: none;
+}
+
+/* --- Cloche de notifications ------------------------------------------------ */
+
+.bell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--easing),
+                color var(--duration-fast) var(--easing);
+}
+
+.bell:hover,
+.bell[aria-expanded="true"] {
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+}
+
+.bell__icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.bell__count {
+    position: absolute;
+    top: 0.25rem;
+    inset-inline-end: 0.25rem;
+    min-width: 1rem;
+    padding: 0 0.1875rem;
+    border-radius: var(--radius-full);
+    background-color: var(--color-danger);
+    color: var(--color-on-solid);
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1rem;
+    text-align: center;
+}
+
+/* --- État vide -------------------------------------------------------------- */
+
+/*
+ * Un module encore absent doit le dire clairement plutôt que d'afficher une
+ * zone vide : l'utilisateur ne doit pas se demander si quelque chose a échoué.
+ */
+.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-8) var(--space-4);
+    text-align: center;
+}
+
+.empty__icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-full);
+    background-color: var(--color-surface-raised);
+    color: var(--color-text-muted);
+}
+
+.empty__icon svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.empty__title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+.empty__text {
+    max-width: 26rem;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+/* --- Chargement squelette --------------------------------------------------- */
+
+.skeleton {
+    border-radius: var(--radius-sm);
+    background: linear-gradient(
+        90deg,
+        var(--color-surface-raised) 25%,
+        color-mix(in srgb, var(--color-border) 60%, var(--color-surface-raised)) 50%,
+        var(--color-surface-raised) 75%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-sweep 1.4s linear infinite;
+}
+
+/* --- Page d'erreur ---------------------------------------------------------- */
+
+.error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    padding-block: var(--space-12);
+    text-align: center;
+}
+
+.error__status {
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 3rem;
+    line-height: 1;
+}
+
+.error__title {
+    font-size: 1.5rem;
+}
+
+.error__trace {
+    width: 100%;
+    margin-top: var(--space-6);
+    padding: var(--space-4);
+    overflow-x: auto;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    text-align: start;
+}
+
+/* --- Menu du compte --------------------------------------------------------- */
+
+.account__trigger {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-shrink: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--easing),
+                border-color var(--duration-fast) var(--easing);
+}
+
+.account__trigger:hover,
+.account__trigger[aria-expanded="true"] {
+    background-color: var(--color-surface-raised);
+    border-color: var(--color-border);
+}
+
+.account__identity {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.2;
+    text-align: start;
+}
+
+.account__name {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.account__level {
+    color: var(--color-text-muted);
+    font-size: 0.6875rem;
+}
+
+.account__caret {
+    flex-shrink: 0;
+    width: 0;
+    height: 0;
+    margin-inline-start: var(--space-1);
+    border-inline: 4px solid transparent;
+    border-top: 5px solid var(--color-text-muted);
+    transition: transform var(--duration-fast) var(--easing);
+}
+
+.account__trigger[aria-expanded="true"] .account__caret {
+    transform: rotate(180deg);
+}
+
+/* Sur écran étroit, seul l'avatar reste : le pseudo est déjà dans le menu. */
+@media (max-width: 48rem) {
+    .account__identity {
+        display: none;
+    }
+
+    .search__shortcut {
+        display: none;
+    }
+}
+
+/* --- Résultats de recherche -------------------------------------------------- */
+
+.search--page {
+    max-width: none;
+    margin-bottom: var(--space-6);
+}
+
+/* Recherche rapide du staff : fixe, à côté de la recherche globale, et
+   volontairement étroite — ce n'est qu'un raccourci vers le dossier. */
+.search--staff {
+    flex: 0 0 14rem;
+    max-width: 14rem;
+}
+
+@media (max-width: 56rem) {
+    .search--staff {
+        display: none;
+    }
+}
+
+.results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.results__section {
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+}
+
+.results__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-3);
+    margin-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.results__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: 0.9375rem;
+}
+
+.results__icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--color-text-muted);
+}
+
+.results__count {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-full);
+    background-color: var(--color-surface-raised);
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+}
+
+.results__more {
+    font-size: 0.875rem;
+}
+
+.results__list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.results__list--users {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: var(--space-1);
+}
+
+.results__link {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    transition: background-color var(--duration-fast) var(--easing);
+}
+
+.results__link:hover {
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+}
+
+.results__link--user {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.results__meta {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.results__extract {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* --- Signalements ------------------------------------------------------------ */
+
+.form--narrow {
+    max-width: 40rem;
+}
+
+.reports {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.report {
+    gap: var(--space-3);
+}
+
+.report__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.report__meta,
+.report__resolution {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.report__details {
+    padding: var(--space-3);
+    border-inline-start: 3px solid var(--color-border);
+    background-color: var(--color-background);
+    border-radius: var(--radius-sm);
+    font-size: 0.9375rem;
+}
+
+.report__subject {
+    font-size: 0.875rem;
+}
+
+.report__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+}
+
+.report__actions .field__input {
+    flex: 1;
+    min-width: 12rem;
+}
+
+/* --- Suggestions de pseudos ------------------------------------------------ */
+
+/* Le champ porte le positionnement : sans ancêtre positionné, la liste se
+   placerait par rapport à la page. */
+.suggest-host {
+    position: relative;
+}
+
+.suggest {
+    position: absolute;
+    z-index: 40;
+    /* Une règle générique sur les listes ajoutait 12 px : positionnée en
+       absolu, la boîte s'en trouvait décollée du champ. */
+    margin: 0;
+    top: calc(var(--suggest-top, 100%) + var(--space-1));
+    left: var(--suggest-left, 0);
+    width: var(--suggest-width, 100%);
+    max-height: 16rem;
+    overflow-y: auto;
+    padding: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-raised);
+    box-shadow: var(--shadow-md);
+}
+
+.suggest[hidden] {
+    display: none;
+}
+
+.suggest__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.suggest__item--active {
+    background-color: color-mix(in srgb, var(--color-primary) 16%, transparent);
+    color: var(--color-primary);
+}
+
+.suggest__avatar {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+}
+
+/* --- Marque -----------------------------------------------------------------
+
+   Le carré garde son dégradé, qui suit les deux couleurs choisies par le
+   membre : le glyphe posé dessus reste donc juste, quelle que soit la palette.
+   Il est tracé en blanc et non dans une couleur de thème — sur un fond qui
+   peut virer du bleu à l'ambre, seul le blanc tient partout.
+
+   Un V, parce que c'est l'initiale et la forme centrale du logo, surmonté de
+   l'éclat qui ponctue ce dernier. Le dragon a été écarté : à trente-deux
+   pixels il devient une tache, et une marque doit se reconnaître à la taille
+   où on la regarde vraiment. */
+
+.brand-mark__glyph {
+    width: 62%;
+    height: 62%;
+}
+
+.brand-mark__v {
+    fill: none;
+    stroke: var(--color-on-solid);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* L'éclat est légèrement en retrait : il ponctue le V, il ne le concurrence
+   pas. */
+.brand-mark__spark {
+    fill: var(--color-on-solid);
+    opacity: 0.85;
+}
+
+/* --- Aide contextuelle ------------------------------------------------------ */
+/* Encart repliable : la question est disponible sans jamais occuper la page.
+ * Le marqueur natif du détail est masqué, un chevron SVG prend sa place. */
+
+.help {
+    margin: var(--space-4) 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-raised);
+}
+
+.help__summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    list-style: none;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.help__summary::-webkit-details-marker {
+    display: none;
+}
+
+.help__summary .icon {
+    color: var(--color-primary);
+}
+
+.help__icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+
+.help[open] .help__summary {
+    border-bottom: 1px solid var(--color-border);
+}
+
+.help__list {
+    margin: 0;
+    padding: var(--space-3) var(--space-4) var(--space-4) calc(var(--space-4) + var(--space-3));
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+
+.help__list li + li {
+    margin-top: var(--space-2);
+}
+
+/* --- Accès rapides ---------------------------------------------------------- */
+/* Petits liens à clavier : une icône, un libellé, la touche dans un kbd. */
+
+.quick-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--space-2);
+}
+
+.quick-actions__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+    font-size: 0.875rem;
+    transition: border-color var(--duration-fast) var(--easing),
+                background-color var(--duration-fast) var(--easing);
+}
+
+.quick-actions__item:hover {
+    border-color: var(--color-primary);
+    background-color: var(--color-surface-raised);
+}
+
+/*
+ * Le sélecteur visait `.icon`, une classe qu'aucune icône ne porte : les
+ * tracés restaient sans `fill: none` et le navigateur les remplissait en
+ * noir. La mise en forme suit maintenant celle du reste du site.
+ */
+.quick-actions__icon {
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--color-text-muted);
+    transition: color var(--duration-fast) var(--easing);
+}
+
+.quick-actions__item:hover .quick-actions__icon {
+    color: var(--color-primary);
+}
+
+.quick-actions__item--help {
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+}
+
+/* --- Fenêtre d'aide aux raccourcis ----------------------------------------- */
+/* Même structure que les fenêtres existantes : en-tête fermable, corps,
+ * pied avec action principale. */
+
+.help-modal {
+    width: min(34rem, 94vw);
+    padding: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+}
+
+.help-modal::backdrop {
+    background-color: color-mix(in srgb, var(--color-background) 78%, transparent);
+    backdrop-filter: blur(3px);
+}
+
+.help-modal__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+
+.help-modal__title {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 650;
+}
+
+.help-modal__close {
+    padding: var(--space-1);
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--color-text-muted);
+}
+
+.help-modal__text {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+
+.help-modal .table {
+    margin-top: var(--space-3);
+}
+
+.help-modal .table td:first-child {
+    width: 8rem;
+}
+
+.help-modal__footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--space-4);
+}
+
+/* Badges d'état compacts (dossier membre, listes) : une pastille qui dit
+   l'état d'un module sans prendre la place d'un paragraphe. */
+.tag {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--color-surface-elevated);
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-border);
+}
+
+.tag--danger {
+    background: var(--color-danger-soft, color-mix(in srgb, var(--color-danger) 12%, transparent));
+    color: var(--color-danger);
+    border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+}

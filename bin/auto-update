@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#
+# Met le site à jour depuis son dépôt Git, s'il y a du nouveau.
+#
+#   bin/auto-update
+#
+# Lancé par un minuteur systemd (deploy/veldra-auto-update.timer). Le serveur
+# tire le code lui-même : aucun accès entrant, aucun runner, aucun secret
+# côté GitHub. Seule l'avance rapide est acceptée : une branche réécrite
+# bloque la mise à jour au lieu d'écraser quoi que ce soit.
+#
+# Variables facultatives :
+#   AUTO_UPDATE_BRANCH  branche suivie (défaut : main)
+
+set -euo pipefail
+
+racine="$(cd "$(dirname "$0")/.." && pwd)"
+branche="${AUTO_UPDATE_BRANCH:-main}"
+cd "$racine"
+
+git fetch --quiet origin "$branche"
+avant="$(git rev-parse HEAD)"
+apres="$(git rev-parse FETCH_HEAD)"
+[[ "$avant" == "$apres" ]] && exit 0
+
+git merge --ff-only --quiet FETCH_HEAD
+
+if git diff --quiet "$avant" "$apres" -- composer.json; then :; else
+    composer dump-autoload --quiet --no-interaction
+fi
+
+php database/migrate.php
+
+# Le cache applicatif peut garder d'anciens réglages ; OPcache revalide seul.
+find storage/cache -maxdepth 1 -name '*.cache' -delete 2>/dev/null || true
+
+echo "Site mis à jour : ${avant:0:7} -> ${apres:0:7}"

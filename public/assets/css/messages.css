@@ -1,0 +1,602 @@
+/**
+ * Messagerie privée.
+ *
+ * Boîte de réception (conversations, archives), fil de messages et tête de
+ * conversation. Toutes les couleurs passent par les tokens de variables.css ;
+ * les styles partagés (boutons, badges, éditeur) vivent dans components.css.
+ */
+
+/* --- Onglets boîte / archives ------------------------------------------------ */
+
+.tabs {
+    display: flex;
+    gap: var(--space-1);
+    margin-block: var(--space-4) var(--space-5);
+    padding: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    width: fit-content;
+}
+
+.tabs__link {
+    padding: var(--space-1) var(--space-4);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--easing),
+                color var(--duration-fast) var(--easing);
+}
+
+.tabs__link:hover {
+    color: var(--color-text);
+}
+
+.tabs__link--active {
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+}
+
+/* --- Liste des conversations ------------------------------------------------- */
+
+.conversation-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.conversation-row {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    transition: border-color var(--duration-fast) var(--easing),
+                background-color var(--duration-fast) var(--easing);
+}
+
+.conversation-row--unread {
+    border-color: color-mix(in srgb, var(--color-primary) 40%, var(--color-border));
+    background-color: color-mix(in srgb, var(--color-primary) 5%, var(--color-surface));
+}
+
+.conversation-row:hover {
+    border-color: var(--color-primary);
+}
+
+.conversation-row__link {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.conversation-row__main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.conversation-row__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.conversation-row__subject {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.conversation-row--unread .conversation-row__subject {
+    color: var(--color-text);
+    font-weight: 700;
+}
+
+.conversation-row__meta {
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.conversation-row__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.conversation-row__preview {
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.conversation-row__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-2);
+}
+
+/* --- Tête de conversation (page du fil) -------------------------------------- */
+
+.conversation-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+/* --- Fil de messages privés -------------------------------------------------- */
+
+.pm {
+    display: grid;
+    grid-template-columns: 3rem 1fr;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+}
+
+.pm + .pm {
+    border-top: 1px solid var(--color-border);
+}
+
+/* Message de l'utilisateur : large colonne pour le contenu (aligné à droite),
+   colonne étroite pour l'avatar. Le placement explicite prime sur `order`. */
+.pm--own {
+    grid-template-columns: 1fr 3rem;
+}
+
+.pm--own .pm__author {
+    grid-column: 2;
+}
+
+.pm--own .pm__content {
+    grid-column: 1;
+    text-align: end;
+}
+
+.pm__author {
+    display: flex;
+    justify-content: center;
+}
+
+.pm__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.pm--own .pm__content {
+    align-items: flex-end;
+}
+
+.pm__head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.pm__name {
+    color: var(--color-text);
+    font-weight: 600;
+}
+
+.pm__delete {
+    margin-inline-start: var(--space-2);
+}
+
+.pm__body {
+    background-color: var(--color-surface-raised);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    overflow-wrap: break-word;
+    text-align: start;
+}
+
+.pm--own .pm__body {
+    background-color: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-raised));
+}
+
+.pm__status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.pm__status-icon {
+    width: 1rem;
+    height: 1rem;
+}
+
+.pm__status--read {
+    color: var(--color-primary);
+}
+
+@media (max-width: 48rem) {
+    .conversation-row {
+        flex-direction: column;
+    }
+
+    .conversation-row__actions {
+        justify-content: flex-end;
+        padding-block: 0 var(--space-2);
+    }
+}
+
+/* --- Boîte à deux colonnes -------------------------------------------------- */
+
+/*
+ * Échanges privés à gauche, groupes à droite. Deux colonnes plutôt qu'une liste
+ * mêlée : les deux formats ne se lisent pas pareil, et les alterner obligerait
+ * à trier du regard à chaque coup d'œil.
+ */
+.inbox {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-5);
+    align-items: start;
+}
+
+.inbox__column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+}
+
+.inbox__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.inbox__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: 0.9375rem;
+}
+
+.inbox__icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--color-text-muted);
+}
+
+.inbox__count {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-full);
+    background-color: var(--color-surface-raised);
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+}
+
+/* Pastille de groupe, à la place de l'avatar d'un correspondant unique. */
+.conversation-row__group,
+.conversation-head__group {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--radius-full);
+    background-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
+    color: var(--color-accent);
+}
+
+.conversation-head__group {
+    width: 4.5rem;
+    height: 4.5rem;
+}
+
+.conversation-row__group svg,
+.conversation-head__group svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.conversation-head__group svg {
+    width: 2rem;
+    height: 2rem;
+}
+
+.conversation-row__members {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* --- Participants ----------------------------------------------------------- */
+
+.members__trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.9375rem;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--easing);
+}
+
+.members__trigger:hover,
+.members__trigger[aria-expanded="true"] {
+    background-color: var(--color-surface-raised);
+}
+
+.dropdown--wide {
+    min-width: 20rem;
+}
+
+.members__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    max-height: 18rem;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.members__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+}
+
+.members__item:hover {
+    background-color: var(--color-surface);
+}
+
+.members__name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    font-size: 0.875rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.members__actions {
+    display: flex;
+    gap: var(--space-1);
+    margin-inline-start: auto;
+}
+
+.members__add {
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-2);
+}
+
+.members__add .field__input {
+    flex: 1;
+    min-width: 0;
+}
+
+.members__notice {
+    padding: 0 var(--space-3) var(--space-2);
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+/* --- Renommage du groupe ----------------------------------------------------- */
+
+.rename {
+    position: relative;
+}
+
+.rename > summary {
+    list-style: none;
+}
+
+.rename > summary::-webkit-details-marker {
+    display: none;
+}
+
+.rename__form {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    right: 0;
+    z-index: 60;
+    display: flex;
+    gap: var(--space-2);
+    width: 22rem;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-raised);
+    box-shadow: var(--shadow-md);
+}
+
+.rename__form .field__input {
+    flex: 1;
+    min-width: 0;
+}
+
+/* --- Messages de service ------------------------------------------------------ */
+
+/*
+ * Ajout, départ, renommage : ce sont des faits, pas des propos. Ils sont
+ * centrés et discrets pour ne pas se confondre avec un message écrit.
+ */
+.thread__system {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    text-align: center;
+}
+
+.thread__system-time {
+    font-size: 0.75rem;
+    opacity: 0.75;
+}
+
+/* --- Message modifié ---------------------------------------------------------- */
+
+.pm__edited {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-style: italic;
+}
+
+.pm__edit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.pm__edit-area {
+    width: 100%;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    resize: vertical;
+}
+
+/* --- Adaptation ---------------------------------------------------------------- */
+
+@media (max-width: 68rem) {
+    .inbox {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 40rem) {
+    .rename__form {
+        width: min(90vw, 22rem);
+    }
+
+    .dropdown--wide {
+        min-width: min(90vw, 20rem);
+    }
+}
+
+/* --- Conversation épinglée ---------------------------------------------------- */
+
+.conversation-row--pinned {
+    border-inline-start: 3px solid var(--color-accent);
+}
+
+/* --- Recherche dans la messagerie ------------------------------------------- */
+
+.message-search {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    margin-bottom: var(--space-4);
+}
+
+.message-search__input {
+    flex: 1 1 auto;
+    min-width: 12rem;
+}
+
+/* --- Résultats de recherche ------------------------------------------------- */
+
+.search-results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.search-results__item {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    transition: border-color 0.15s ease;
+}
+
+.search-results__item:hover {
+    border-color: var(--color-accent);
+}
+
+.search-results__link {
+    display: block;
+    padding: var(--space-3);
+    text-decoration: none;
+    color: inherit;
+}
+
+.search-results__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-bottom: var(--space-1);
+}
+
+.search-results__subject {
+    font-size: var(--text-sm);
+}
+
+.search-results__meta {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.search-results__preview {
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

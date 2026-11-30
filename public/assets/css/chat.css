@@ -1,0 +1,410 @@
+/**
+ * Chat global : raccourci dans la barre latérale, fenêtre flottante.
+ */
+
+.global-chat {
+    position: fixed;
+    right: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 40;
+    width: min(36rem, calc(100vw - 2 * var(--space-4)));
+    pointer-events: none;
+}
+
+.global-chat[data-chat-maximized] {
+    inset: var(--space-4);
+    /* Devant la topbar (z-index: 50), sans changer la fenêtre normale. */
+    z-index: 55;
+    width: auto;
+}
+
+/* Préférence « Afficher le chat » décochée (Thème et options → Confort). */
+[data-hide-chat] .global-chat,
+[data-hide-chat] .sidebar__chat {
+    display: none;
+}
+
+.sidebar__chat {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+}
+
+.sidebar__chat[aria-expanded="true"] {
+    background-color: color-mix(in srgb, var(--color-primary) 14%, transparent);
+    color: var(--color-text);
+}
+
+.sidebar__chat[aria-expanded="true"] .sidebar__icon {
+    color: var(--color-primary);
+}
+
+.global-chat__panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    /* Légèrement translucide et flouté : on devine la page derrière sans
+       pouvoir la lire, le texte du chat reste net. */
+    backdrop-filter: blur(14px) saturate(140%);
+    height: min(34rem, calc(100vh - 6rem));
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: color-mix(in srgb, var(--color-surface) 82%, transparent);
+    box-shadow: var(--shadow-md);
+    pointer-events: auto;
+}
+
+.global-chat[data-chat-maximized] .global-chat__panel {
+    height: 100%;
+}
+
+.global-chat__panel[hidden] {
+    display: none;
+}
+
+.global-chat__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.global-chat__tabs {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.global-chat__tab {
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid transparent;
+    border-radius: var(--radius-full);
+    background: none;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.global-chat__tab:hover {
+    color: var(--color-text);
+}
+
+.global-chat__tab[aria-pressed="true"] {
+    border-color: var(--color-primary);
+    background-color: color-mix(in srgb, var(--color-primary) 14%, transparent);
+    color: var(--color-primary);
+}
+
+.global-chat__resize,
+.global-chat__close {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-full);
+    background: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.global-chat__resize:hover,
+.global-chat__close:hover {
+    color: var(--color-text);
+}
+
+.global-chat__resize-icon--minimize,
+.global-chat[data-chat-maximized] .global-chat__resize-icon--maximize {
+    display: none;
+}
+
+.global-chat[data-chat-maximized] .global-chat__resize-icon--minimize {
+    display: block;
+}
+
+.global-chat__messages {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-3);
+    overflow-y: auto;
+    list-style: none;
+}
+
+.global-chat__message {
+    max-width: 90%;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-raised);
+}
+
+.global-chat__message--mine {
+    align-self: flex-end;
+    background-color: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface-raised));
+}
+
+.global-chat__meta {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: 0.75rem;
+}
+
+.global-chat__author {
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.global-chat__author:hover {
+    text-decoration: underline;
+}
+
+.global-chat__time {
+    color: var(--color-text-muted);
+}
+
+.global-chat__delete {
+    margin-left: auto;
+    padding: 0 var(--space-1);
+    border: none;
+    background: none;
+    color: var(--color-text-muted);
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.global-chat__delete:hover {
+    color: var(--color-danger);
+}
+
+.global-chat__text {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.global-chat__status {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.global-chat__status[hidden] {
+    display: none;
+}
+
+.global-chat__form {
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-top: 1px solid var(--color-border);
+}
+
+.global-chat__input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* Présents dans le salon, en petit rond à gauche de son nom. */
+.global-chat__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.global-chat__count {
+    display: grid;
+    place-items: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 4px;
+    border-radius: var(--radius-full);
+    background-color: color-mix(in srgb, var(--color-success) 30%, transparent);
+    color: var(--color-text);
+    font-size: 0.6875rem;
+    font-weight: 700;
+}
+
+.global-chat__count:empty {
+    display: none;
+}
+
+.global-chat__message {
+    position: relative;
+}
+
+/* Message du staff : liseré et badge de rôle, pour qu'on le repère d'un coup d'œil. */
+.global-chat__message--staff {
+    border-left: 3px solid var(--color-accent, var(--color-primary));
+}
+
+.global-chat__role {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    background-color: color-mix(in srgb, var(--color-accent, var(--color-primary)) 22%, transparent);
+    color: var(--color-text);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.global-chat__mention {
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+.global-chat__mention--me {
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    background-color: color-mix(in srgb, var(--color-warning, var(--color-primary)) 25%, transparent);
+}
+
+/* Le lecteur est mentionné : le message entier ressort. */
+.global-chat__message--mention {
+    box-shadow: inset 0 0 0 1px var(--color-warning, var(--color-primary));
+}
+
+.global-chat__reactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-top: var(--space-1);
+}
+
+.global-chat__reactions[hidden] {
+    display: none;
+}
+
+.global-chat__reaction {
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.global-chat__reaction--mine {
+    border-color: var(--color-primary);
+    background-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-surface));
+}
+
+/* Les actions n'apparaissent qu'au survol ou au focus : la conversation reste lisible. */
+.global-chat__actions {
+    position: absolute;
+    top: calc(-1 * var(--space-2));
+    right: var(--space-2);
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.global-chat__message:hover .global-chat__actions,
+.global-chat__message:focus-within .global-chat__actions {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.global-chat__actions:empty {
+    display: none;
+}
+
+.global-chat__action {
+    display: grid;
+    place-items: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.global-chat__action:hover,
+.global-chat__action:focus-visible {
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+}
+
+.global-chat__action--danger:hover {
+    color: var(--color-danger);
+}
+
+.global-chat__menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+}
+
+.global-chat__menu-item {
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+
+.global-chat__menu-item:hover {
+    border-color: var(--color-primary);
+}
+
+.global-chat__start {
+    align-self: center;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+/* Sur téléphone, la fenêtre occupe le bas de l'écran. */
+@media (max-width: 36rem) {
+    .global-chat {
+        right: var(--space-2);
+        bottom: var(--space-2);
+        width: calc(100vw - 2 * var(--space-2));
+    }
+
+    .global-chat[data-chat-maximized] {
+        inset: var(--space-2);
+        width: auto;
+    }
+
+    .global-chat__panel {
+        height: calc(100vh - 7rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar__chat {
+        transition: none;
+    }
+}

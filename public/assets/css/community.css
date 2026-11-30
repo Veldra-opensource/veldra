@@ -1,0 +1,1298 @@
+/**
+ * Pages communautaires : teams, favoris, récompenses, classements.
+ *
+ * Réutilise les tokens de variables.css : aucune couleur codée en dur.
+ * Les couleurs de team arrivent par la variable --badge-color posée par
+ * ui.js à partir de l'attribut data-badge-color (CSP : jamais de style en
+ * ligne, voir SECURITY.md).
+ */
+
+/* --- Teams -------------------------------------------------------------- */
+
+.teams {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: var(--space-4);
+}
+
+.team {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.team__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.team__head--large {
+    align-items: flex-start;
+}
+
+.team__mark {
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: var(--radius-full);
+    background-color: var(--badge-color, var(--color-primary));
+    box-shadow: var(--shadow-sm);
+}
+
+.team__mark--large {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-top: var(--space-1);
+}
+
+.team__name {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0;
+}
+
+.team__name a {
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.team__name a:hover {
+    color: var(--color-primary);
+}
+
+.team__leader {
+    margin: var(--space-1) 0 0;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+.team__description {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    flex-grow: 1;
+}
+
+.team__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin: 0;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+.team__stats span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.team__stat-icon {
+    width: 1rem;
+    height: 1rem;
+    color: var(--color-primary);
+}
+
+.team-stats,
+.rewards-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+}
+
+.team-stats .stat,
+.rewards-stats .stat {
+    padding: var(--space-4);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+}
+
+.team-layout {
+    display: grid;
+    grid-template-columns: minmax(240px, 320px) 1fr;
+    gap: var(--space-4);
+    align-items: start;
+}
+
+.team-layout__empty {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.page__header-actions {
+    display: flex;
+    gap: var(--space-2);
+}
+
+/* --- Membres d'une team -------------------------------------------------- */
+
+.member-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-4);
+}
+
+.member {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.member__body {
+    min-width: 0;
+}
+
+.member__name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-weight: 600;
+}
+
+.member__meta {
+    margin: var(--space-1) 0 0;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+/* Étiquette de team sur un torrent ---------------------------------------- */
+
+/* --- Badges (récompenses) --------------------------------------------------- */
+
+/* Les sections badges se succèdent sur la page : un léger espace les sépare. */
+.rewards__card + .rewards__card {
+    margin-top: var(--space-6);
+}
+
+.badges-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: var(--space-3);
+}
+
+/* Position de référence : l'état se pose dans le coin plutôt que de disputer
+   sa largeur au libellé. */
+.badge-card {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    background-color: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.badge-card--locked {
+    filter: grayscale(1);
+    opacity: 0.55;
+}
+
+.badge-card__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-full);
+    background-color: color-mix(in srgb, var(--badge-color, var(--color-primary)) 15%, transparent);
+    color: var(--badge-color, var(--color-primary));
+}
+
+.badge-card__icon svg {
+    width: 1.375rem;
+    height: 1.375rem;
+}
+
+.badge-card__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.badge-card__name {
+    margin: 0;
+    padding-right: 5.5rem;
+    font-weight: 600;
+}
+
+/* La prime annoncée porte la couleur des points : c'est l'argument du badge,
+   il ne doit pas se lire comme une note de bas de page. */
+.badge-card__reward {
+    margin: var(--space-1) 0 0;
+    color: var(--color-accent);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.badge-card__desc {
+    margin: var(--space-1) 0 0;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+.badge-card__date {
+    margin: var(--space-1) 0 0;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+.badge-card__state {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.badge-card--owned .badge-card__state {
+    color: var(--color-success);
+}
+
+.badge-card--locked .badge-card__state {
+    color: var(--color-text-muted);
+}
+
+/* --- Boutique --------------------------------------------------------------- */
+/* Page dédiée : les points bonus ne se dépensaient nulle part, et l'unique
+ * conversion vivait au bas de la page des récompenses, où personne ne la
+ * cherchait. Les rayons sont présentés en grille, le solde en tête de page. */
+
+/* --- Annonces officielles --------------------------------------------------- */
+/* Placées entre l'accueil et le catalogue : assez visibles pour être lues,
+ * assez discrètes pour ne pas repousser les torrents hors de l'écran. */
+
+.announcements {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-bottom: var(--space-8);
+}
+
+.announcement {
+    border-left: 3px solid var(--color-accent);
+}
+
+.announcement__head {
+    margin-bottom: var(--space-3);
+}
+
+.announcement__title {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 650;
+}
+
+.announcement__meta {
+    margin-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+/* Liste publique : le titre est un lien, l'extrait est coupé après trois
+   lignes, la lecture se prolonge sur la page du post. */
+.announcement__link {
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.announcement__link:hover {
+    color: var(--color-primary);
+}
+
+.announcement__excerpt {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    line-clamp: 3;
+    overflow: hidden;
+}
+
+.announcement__more {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-top: var(--space-3);
+    color: var(--color-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+/* Formulaire de publication : l'éditeur respire sous le champ titre. */
+.announcement-editor {
+    gap: var(--space-6);
+}
+
+/* Page de lecture d'une actualité : le post occupe la page, pas une ligne de
+ * l'accueil — le titre prend alors sa place de titre de page. */
+.announcement--detail {
+    padding: var(--space-6);
+}
+
+.announcement--detail .announcement__title {
+    font-size: 1.5rem;
+}
+
+.announcement__back {
+    margin-top: var(--space-6);
+}
+
+.shop__balance {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-1);
+    margin: 0;
+    text-align: right;
+}
+
+.shop__balance-value {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--color-accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.shop__balance-label {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.shop__holdings {
+    margin-bottom: var(--space-6);
+}
+
+.shop__holdings-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.shop__holdings-list li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.shop__holding-label {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.shop__holding-value {
+    font-weight: 600;
+}
+
+.shop__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: var(--space-4);
+    align-items: stretch;
+}
+
+/* Les cartes sont en colonne avec le formulaire poussé en bas : sans cela, un
+ * rayon dont la description est courte placerait son bouton plus haut que ses
+ * voisins, et la rangée paraîtrait bancale. */
+.shop__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.shop__item--locked {
+    opacity: 0.62;
+}
+
+.shop__item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.shop__item-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.shop__item-price {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    margin: 0;
+}
+
+.shop__item-cost {
+    color: var(--color-accent);
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.shop__item-unit {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.shop__item-text {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+}
+
+.shop__item-note {
+    margin: 0;
+    color: var(--color-warning);
+    font-size: 0.8125rem;
+}
+
+.shop__item-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: auto;
+}
+
+.shop__buy {
+    width: 100%;
+    justify-content: center;
+}
+
+.shop__gift {
+    margin-top: var(--space-6);
+}
+
+.shop__buyback .card__header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.shop__buyback .shop__holdings-list li {
+    justify-content: space-between;
+    min-width: 0;
+    gap: var(--space-3);
+}
+
+/* Les noms de release sont longs et sans espaces : sans coupure forcée, ils
+ * débordaient de leur carte et faisaient défiler toute la page. */
+.shop__buyback-title {
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.shop__max {
+    display: inline-block;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+    font-size: 0.875rem;
+}
+
+.shop__max strong {
+    color: var(--color-accent);
+}
+
+.shop__gift .form {
+    max-width: 26rem;
+}
+
+.rewards__shop-text {
+    max-width: 38rem;
+    margin: 0 0 var(--space-4);
+    color: var(--color-text-muted);
+    line-height: 1.6;
+}
+
+.stat__action {
+    margin-top: var(--space-2);
+}
+
+/* --- Détail du ratio -------------------------------------------------------- */
+/* Tableau des contributions par torrent : le nom porte le lien, la catégorie
+ * s'affiche en petite ligne au-dessous. */
+
+.ratio-table__meta {
+    display: block;
+    margin-top: var(--space-1);
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+.ratio-table__scroll {
+    overflow-x: auto;
+}
+
+/* Six colonnes : les largeurs fixes du classement écraseraient l'origine, et
+ * une cellule en flex sortirait du modèle de tableau. */
+.ratio-table .ranking-table__th--value {
+    width: auto;
+    white-space: nowrap;
+}
+
+.ratio-table .ranking-table__cell--member {
+    display: table-cell;
+    width: 40%;
+    min-width: 12rem;
+    max-width: 0;
+}
+
+.ratio-table .ranking-table__name {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.ratio-table .ranking-table__cell--value {
+    white-space: nowrap;
+}
+
+.ratio-table__kind {
+    display: inline-block;
+    margin-bottom: var(--space-1);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface-raised);
+    color: var(--color-text-muted);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.ratio-table__kind--shop,
+.ratio-table__kind--signup,
+.ratio-table__kind--migration {
+    color: var(--color-accent);
+}
+
+.ratio-table__effect {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.ratio-table__effect--gain {
+    color: var(--color-success);
+}
+
+.ratio-table__effect--loss {
+    color: var(--color-danger);
+}
+
+/* --- Classements ------------------------------------------------------------ */
+
+.rankings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+/* --- Onglets (segmented control) -------------------------------------------- */
+
+.rankings__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+}
+
+.rankings__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--easing),
+                background-color var(--duration-fast) var(--easing);
+}
+
+.rankings__tab:hover {
+    color: var(--color-text);
+    background-color: var(--color-surface-raised);
+}
+
+.rankings__tab[aria-selected="true"] {
+    color: var(--color-on-solid);
+    background-color: var(--color-primary);
+}
+
+.rankings__tab-icon {
+    width: 1rem;
+    height: 1rem;
+}
+
+.rankings__tab:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+}
+
+/* --- Panneau + titre explicite ---------------------------------------------- */
+
+.ranking-panel[hidden] {
+    display: none;
+}
+
+.ranking-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.ranking-headline {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-5) var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+}
+
+.ranking-headline__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-md);
+    background-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
+    color: var(--color-primary);
+}
+
+.ranking-headline__icon svg {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.ranking-headline__title {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.ranking-headline__hint {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+/* --- Tableau ---------------------------------------------------------------- */
+
+.ranking-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+}
+
+.ranking-table__th {
+    padding: var(--space-3) var(--space-4);
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    background-color: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.ranking-table__th--rank {
+    width: 4rem;
+    text-align: center;
+}
+
+.ranking-table__th--value {
+    text-align: right;
+    width: 12rem;
+}
+
+.ranking-table__row {
+    transition: background-color var(--duration-fast) var(--easing);
+}
+
+.ranking-table__row + .ranking-table__row .ranking-table__cell {
+    border-top: 1px solid var(--color-border);
+}
+
+.ranking-table__row:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
+}
+
+/* Top 3 : couleurs subtites en fond */
+.ranking-table__row--gold {
+    background-color: color-mix(in srgb, var(--color-podium-gold) 6%, transparent);
+}
+
+.ranking-table__row--silver {
+    background-color: color-mix(in srgb, var(--color-podium-silver) 5%, transparent);
+}
+
+.ranking-table__row--bronze {
+    background-color: color-mix(in srgb, var(--color-podium-bronze) 5%, transparent);
+}
+
+.ranking-table__row--gold:hover {
+    background-color: color-mix(in srgb, var(--color-podium-gold) 12%, transparent);
+}
+
+.ranking-table__row--silver:hover {
+    background-color: color-mix(in srgb, var(--color-podium-silver) 10%, transparent);
+}
+
+.ranking-table__row--bronze:hover {
+    background-color: color-mix(in srgb, var(--color-podium-bronze) 10%, transparent);
+}
+
+.ranking-table__cell {
+    padding: var(--space-3) var(--space-4);
+    vertical-align: middle;
+}
+
+.ranking-table__cell--rank {
+    text-align: center;
+}
+
+.ranking-table__cell--member {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.ranking-table__cell--value {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.ranking-table__medal {
+    display: inline-grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--radius-full);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    background-color: var(--color-surface-raised);
+}
+
+.ranking-table__row--gold .ranking-table__medal {
+    background-color: color-mix(in srgb, var(--color-podium-gold) 22%, transparent);
+    color: var(--color-podium-gold);
+}
+
+.ranking-table__row--silver .ranking-table__medal {
+    background-color: color-mix(in srgb, var(--color-podium-silver) 22%, transparent);
+    color: var(--color-podium-silver);
+}
+
+.ranking-table__row--bronze .ranking-table__medal {
+    background-color: color-mix(in srgb, var(--color-podium-bronze) 22%, transparent);
+    color: var(--color-podium-bronze);
+}
+
+.ranking-table__name {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ranking-table__row--gold .ranking-table__name,
+.ranking-table__row--silver .ranking-table__name,
+.ranking-table__row--bronze .ranking-table__name {
+    font-weight: 600;
+}
+
+/* --- Responsive -------------------------------------------------------------- */
+
+@media (max-width: 600px) {
+    .ranking-table__th--value,
+    .ranking-table__cell--value {
+        width: auto;
+    }
+
+    .ranking-headline {
+        padding: var(--space-4);
+    }
+
+    .ranking-headline__title {
+        font-size: 1.125rem;
+    }
+}
+
+[data-theme="light"] .ranking-table__row--silver .ranking-table__medal {
+    color: var(--color-podium-none);
+}
+
+/* --- Responsive -------------------------------------------------------------- */
+
+@media (max-width: 960px) {
+    .team-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* --- Personnalisation de la team --------------------------------------------- */
+
+.color-sync {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.color-sync__picker {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: none;
+    cursor: pointer;
+}
+
+.color-sync__hex {
+    flex: 1;
+    min-width: 0;
+}
+
+.team__mark--lg {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+.color-sync__preview {
+    flex-shrink: 0;
+    background-color: var(--badge-color, var(--color-primary));
+}
+
+.anim-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: var(--space-3);
+}
+
+.anim-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--easing),
+                background-color var(--duration-fast) var(--easing);
+}
+
+.anim-card:hover {
+    background-color: var(--color-surface-raised);
+}
+
+.anim-card--active {
+    border-color: var(--color-primary);
+    background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
+}
+
+.anim-card__input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.anim-card__mark {
+    display: block;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--radius-full);
+    background-color: var(--badge-color, var(--color-primary));
+    /* Aperçu : l'animation de la carte tourne en boucle au chargement. */
+    animation-duration: 2.4s;
+    animation-iteration-count: infinite;
+    animation-timing-function: var(--easing);
+}
+
+.anim-card__label {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+}
+
+.anim-card:has(.anim-card__input:checked) .anim-card__label {
+    color: var(--color-text);
+    font-weight: 600;
+}
+
+/* --- Effets du marqueur de team -------------------------------------------------- */
+/* Liste blanche (TeamService::ANIMATIONS) : chaque effet est défini ici, jamais
+ * côté serveur ni par l'utilisateur (SECURITY.md). */
+
+.team__mark--pulse,
+.team__mark--float,
+.team__mark--glow,
+.team__mark--bounce,
+.team__mark--wiggle,
+.team__mark--rainbow {
+    animation-duration: 2.4s;
+    animation-iteration-count: infinite;
+    animation-timing-function: var(--easing);
+}
+
+.team__mark--pulse,
+.anim-card__mark--pulse {
+    animation-name: team-pulse;
+}
+
+.team__mark--float,
+.anim-card__mark--float {
+    animation-name: team-float;
+}
+
+.team__mark--glow,
+.anim-card__mark--glow {
+    animation-name: team-glow;
+}
+
+.team__mark--shine,
+.anim-card__mark--shine {
+    position: relative;
+    overflow: hidden;
+}
+
+.team__mark--bounce,
+.anim-card__mark--bounce {
+    animation-name: team-bounce;
+}
+
+.team__mark--wiggle,
+.anim-card__mark--wiggle {
+    animation-name: team-wiggle;
+}
+
+.team__mark--rainbow,
+.anim-card__mark--rainbow {
+    animation-name: team-rainbow;
+}
+
+.team__mark--shine::after,
+.anim-card__mark--shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 30%, var(--color-shine) 50%, transparent 70%);
+    transform: translateX(-120%);
+    animation-name: team-shine;
+    animation-duration: 2.4s;
+    animation-iteration-count: infinite;
+    animation-timing-function: var(--easing);
+}
+
+@keyframes team-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.12); }
+}
+
+@keyframes team-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+}
+
+@keyframes team-glow {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--badge-color, var(--color-primary)) 0%, transparent); }
+    50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--badge-color, var(--color-primary)) 35%, transparent); }
+}
+
+@keyframes team-shine {
+    0% { transform: translateX(-120%); }
+    55%, 100% { transform: translateX(120%); }
+}
+
+@keyframes team-bounce {
+    0%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-4px); }
+    50% { transform: translateY(0); }
+    70% { transform: translateY(-2px); }
+}
+
+@keyframes team-wiggle {
+    0%, 100% { transform: rotate(-10deg); }
+    50% { transform: rotate(10deg); }
+}
+
+@keyframes team-rainbow {
+    0% { filter: hue-rotate(0deg); }
+    100% { filter: hue-rotate(360deg); }
+}
+
+/* L'utilisateur qui réduit les animations les voit toutes s'arrêter : un effet
+ * de mouvement imposé serait inaccessible (UI.md). */
+@media (prefers-reduced-motion: reduce) {
+    .team__mark--pulse,
+    .team__mark--float,
+    .team__mark--glow,
+    .team__mark--bounce,
+    .team__mark--wiggle,
+    .team__mark--rainbow,
+    .team__mark--shine::after,
+    .anim-card__mark--pulse,
+    .anim-card__mark--float,
+    .anim-card__mark--glow,
+    .anim-card__mark--bounce,
+    .anim-card__mark--wiggle,
+    .anim-card__mark--rainbow,
+    .anim-card__mark--shine::after {
+        animation: none;
+    }
+}
+
+/* --- Apparition des cartes de teams ---------------------------------------- */
+
+.teams .team {
+    animation: team-card-in var(--duration-base) var(--easing) both;
+}
+
+.teams .team:nth-child(2) { animation-delay: 60ms; }
+.teams .team:nth-child(3) { animation-delay: 120ms; }
+.teams .team:nth-child(4) { animation-delay: 180ms; }
+.teams .team:nth-child(5) { animation-delay: 240ms; }
+.teams .team:nth-child(6) { animation-delay: 300ms; }
+.teams .team:nth-child(7) { animation-delay: 360ms; }
+.teams .team:nth-child(8) { animation-delay: 420ms; }
+
+@keyframes team-card-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Au survol, le marqueur gagne un halo de sa couleur : un repère discret,
+ * compatible avec les animations du marqueur (le glow garde le sien). */
+.team:hover .team__mark {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--badge-color, var(--color-primary)) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .teams .team {
+        animation: none;
+    }
+}
+
+/* --- Invitations ----------------------------------------------------------- */
+
+.invite__code {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+}
+
+.invite__state {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-full);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.invite--pending {
+    border: 1px solid color-mix(in srgb, var(--color-warning) 45%, transparent);
+    color: var(--color-warning);
+}
+
+.invite--used {
+    border: 1px solid color-mix(in srgb, var(--color-success) 45%, transparent);
+    color: var(--color-success);
+}
+
+.invite--revoked,
+.invite--expired {
+    border: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+}
+
+/* --- Responsable d'une team ------------------------------------------------
+
+   Le staff crée souvent une team pour quelqu'un d'autre. Le choix précède le
+   nom : il change ce qu'on écrit ensuite. */
+
+.team-owner {
+    padding: 0;
+    border: 0;
+    margin: 0 0 var(--space-4);
+}
+
+.team-owner__choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.team-owner__choice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+    cursor: pointer;
+    font-size: 0.875rem;
+    transition: border-color var(--duration-fast) var(--easing),
+                background-color var(--duration-fast) var(--easing);
+}
+
+.team-owner__choice:hover {
+    border-color: var(--color-primary);
+}
+
+/* L'option retenue se voit sans avoir à chercher le point du bouton radio. */
+.team-owner__choice:has(input:checked) {
+    border-color: var(--color-primary);
+    background-color: color-mix(in srgb, var(--color-primary) 10%, var(--color-background));
+}
+
+.team-owner__field {
+    margin-top: var(--space-3);
+}
+
+/* --- Événements et concours ------------------------------------------------ */
+/* Carte d'un concours sur la page publique : en-tête (badges, dates) puis
+ * description puis classement. Le podium est une simple ligne de médailles. */
+
+.section__title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin-bottom: var(--space-3);
+}
+
+.event {
+    padding: var(--space-4);
+}
+
+.event__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+}
+
+.event__head .badge + .badge {
+    margin-left: var(--space-2);
+}
+
+.event__title {
+    margin-top: var(--space-2);
+}
+
+.event__dates {
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+.event__podium {
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+/* Une table de classement nichée dans la carte : on retire ses marges. */
+.event .table {
+    margin-top: var(--space-3);
+}
+
+.event .table table {
+    margin-bottom: 0;
+}
+
+/* --- Demandes de contenu ------------------------------------------------ */
+
+.request-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.request--filled {
+    opacity: 0.75;
+}
+
+.request__desc {
+    margin: 0 0 var(--space-2);
+}
+
+.request__ref {
+    margin: 0 0 var(--space-2);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.request__ref a {
+    color: var(--color-primary);
+}
+
+.request__meta {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.request__filled {
+    margin: var(--space-2) 0 0;
+}
+
+.request__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}

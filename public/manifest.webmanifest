@@ -1,0 +1,47 @@
+{
+    "name": "Veldra",
+    "short_name": "Veldra",
+    "description": "Le catalogue et le forum de la communauté, dans une fenêtre à part.",
+    "lang": "fr",
+    "dir": "ltr",
+    "start_url": "/tableau-de-bord",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#0e1117",
+    "theme_color": "#0e1117",
+    "icons": [
+        {
+            "src": "/assets/img/icone-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/assets/img/icone-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/assets/img/icone-512-maskable.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "Catalogue",
+            "url": "/torrents"
+        },
+        {
+            "name": "Forum",
+            "url": "/forum"
+        },
+        {
+            "name": "Messages",
+            "url": "/messages"
+        }
+    ]
+}

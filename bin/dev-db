@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+#
+# Démarre / arrête l'instance MariaDB de développement.
+#
+# Elle tourne en espace utilisateur, sur le port 3307, avec ses données dans
+# ~/.atlas-mariadb — aucun privilège root n'est nécessaire et l'instance système
+# n'est pas touchée.
+#
+# Usage : bin/dev-db {start|stop|status|shell}
+
+set -euo pipefail
+
+BASE="$HOME/.atlas-mariadb"
+SOCKET="$BASE/run/mysql.sock"
+PORT=3307
+
+start() {
+    if mysqladmin --socket="$SOCKET" -u root ping >/dev/null 2>&1; then
+        echo "Déjà démarré."
+        return
+    fi
+
+    mkdir -p "$BASE/data" "$BASE/run"
+
+    if [ ! -d "$BASE/data/mysql" ]; then
+        echo "Initialisation du répertoire de données…"
+        mariadb-install-db --datadir="$BASE/data" \
+            --auth-root-authentication-method=normal --skip-test-db >/dev/null
+    fi
+
+    # `setsid` détache le serveur dans sa propre session : sans lui, il reste
+    # dans le groupe de processus du shell appelant et reçoit le signal d'arrêt
+    # envoyé à ce groupe quand le terminal se ferme. `nohup` seul n'y suffit
+    # pas — il n'ignore que SIGHUP, pas un signal adressé au groupe entier.
+    setsid nohup mariadbd --datadir="$BASE/data" --socket="$SOCKET" --port="$PORT" \
+        --bind-address=127.0.0.1 --pid-file="$BASE/run/mysqld.pid" \
+        --skip-name-resolve --innodb-buffer-pool-size=256M \
+        >"$BASE/run/server.log" 2>&1 < /dev/null &
+
+    for _ in $(seq 1 30); do
+        mysqladmin --socket="$SOCKET" -u root ping >/dev/null 2>&1 && { echo "Démarré sur le port $PORT."; return; }
+        sleep 1
+    done
+
+    echo "Échec du démarrage. Voir $BASE/run/server.log" >&2
+    exit 1
+}
+
+case "${1:-start}" in
+    start)  start ;;
+    stop)   mysqladmin --socket="$SOCKET" -u root shutdown && echo "Arrêté." ;;
+    status) mysqladmin --socket="$SOCKET" ping ;;
+    shell)  mysql --socket="$SOCKET" -u root atlas_web ;;
+    *)      echo "Usage : bin/dev-db {start|stop|status|shell}" >&2; exit 1 ;;
+esac

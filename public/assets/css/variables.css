@@ -1,0 +1,183 @@
+/**
+ * Design tokens.
+ *
+ * Source unique des couleurs, espacements et durées. Aucune valeur de couleur
+ * ne doit être écrite en dur ailleurs (UI.md).
+ */
+
+:root {
+    /* Couleurs proposées par le sélecteur de thèmes : le couple primaire /
+       accent de chaque variante. Une seule source de vérité, réutilisée par
+       les blocs [data-theme="…"] et par les pastilles du sélecteur. */
+    --theme-dark-a: #4f7cff;
+    --theme-dark-b: #00d2b8;
+    --theme-ocean-a: #00b8d9;
+    --theme-ocean-b: #2de3c8;
+    --theme-aurora-a: #a06bff;
+    --theme-aurora-b: #ff6ec7;
+    --theme-ember-a: #ff7849;
+    --theme-ember-b: #ffd166;
+    --theme-forest-a: #3ddc84;
+    --theme-forest-b: #b3e877;
+    --theme-candy-a: #ff4fa3;
+    --theme-candy-b: #ffe066;
+    --theme-sunset-a: #ff5f6d;
+    --theme-sunset-b: #ffc371;
+    --theme-light-a: #ffffff;
+    --theme-light-b: #4f7cff;
+
+    /* Couleurs du thème personnalisé : pilotées par le sélecteur de couleur
+       du menu (theme.js), valeurs par défaut au chargement. */
+    --theme-custom-a: #4f7cff;
+    --theme-custom-b: #00d2b8;
+
+    /* Palette de marque — thème sombre par défaut. La couleur primaire, son
+       état survolé et le halo de focus sont dérivés : une variante n'écrase
+       que la couleur primaire et l'accent, le reste suit automatiquement. */
+    --color-primary: var(--theme-dark-a);
+    --color-primary-hover: color-mix(in srgb, var(--color-primary) 80%, white);
+    --color-accent: var(--theme-dark-b);
+
+    /* Halo de focus : dérivé de la couleur primaire, jamais réécrit en dur
+       dans les composants. */
+    --color-focus-ring: color-mix(in srgb, var(--color-primary) 25%, transparent);
+
+    /* États */
+    --color-success: #2ecc71;
+    --color-info: #3aa9f5;
+    --color-warning: #f5a524;
+    --color-danger: #f04452;
+
+    /* Texte posé sur une pastille de couleur pleine : reste clair dans les
+       deux thèmes, contrairement à --color-text-inverse. */
+    --color-on-solid: #ffffff;
+
+    /* Podium des classements : or, argent, bronze. Nommés plutôt que répétés,
+       ils servent aux médailles comme aux fonds de ligne. */
+    --color-podium-gold: #ffd700;
+    --color-podium-silver: #c0c0c0;
+    --color-podium-bronze: #cd7f32;
+    --color-podium-none: #6a6a6a;
+
+    /* Voiles et reflets (identiques dans tous les thèmes). */
+    --color-overlay: rgb(0 0 0 / 55%);
+    --color-overlay-medium: rgb(0 0 0 / 60%);
+    --color-overlay-strong: rgb(0 0 0 / 70%);
+    --color-shine: rgb(255 255 255 / 55%);
+
+    /* Pastilles des notes staff. */
+    --color-note-yellow: #f0b429;
+    --color-note-green: #3ddc84;
+    --color-note-blue: #4f7cff;
+    --color-note-red: #ff5f6d;
+
+    /* Surfaces et texte — thème sombre par défaut */
+    --color-background: #0e1117;
+    --color-surface: #161b22;
+    --color-surface-raised: #1e242d;
+    --color-border: #2a313c;
+    --color-text: #eef3f9;
+    --color-text-muted: #aeb9c4;
+    --color-text-inverse: #0e1117;
+
+    /* Typographie */
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", monospace;
+
+    --font-size-base: 1rem;
+    --line-height-base: 1.6;
+
+    /* Espacements */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --space-12: 3rem;
+
+    /* Rayons et ombres */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 14px;
+    --radius-full: 999px;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
+    --shadow-md: 0 8px 24px rgb(0 0 0 / 35%);
+
+    /* Ombre portée et liseré interne des cartes en relief. */
+    --shadow-card-color: rgb(0 0 0 / 45%);
+    --shadow-card-inset: rgb(255 255 255 / 6%);
+
+    /* Animations */
+    --duration-fast: 120ms;
+    --duration-base: 200ms;
+    --easing: cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* Structure */
+    --container-width: 1400px;
+    --navbar-height: 60px;
+    --sidebar-width: 248px;
+    --sidebar-collapsed-width: 56px;
+}
+
+/* Variantes colorées — seules les couleurs de marque changent, les surfaces
+   restent celles du sombre par défaut. */
+[data-theme="ocean"] {
+    --color-primary: var(--theme-ocean-a);
+    --color-accent: var(--theme-ocean-b);
+}
+
+[data-theme="aurora"] {
+    --color-primary: var(--theme-aurora-a);
+    --color-accent: var(--theme-aurora-b);
+}
+
+[data-theme="ember"] {
+    --color-primary: var(--theme-ember-a);
+    --color-accent: var(--theme-ember-b);
+}
+
+[data-theme="forest"] {
+    --color-primary: var(--theme-forest-a);
+    --color-accent: var(--theme-forest-b);
+}
+
+[data-theme="candy"] {
+    --color-primary: var(--theme-candy-a);
+    --color-accent: var(--theme-candy-b);
+}
+
+[data-theme="sunset"] {
+    --color-primary: var(--theme-sunset-a);
+    --color-accent: var(--theme-sunset-b);
+}
+
+/* Thème personnalisé : couleurs choisies par le membre, sur fond sombre ou
+   clair. Les surfaces du clair sont partagées avec le thème clair. */
+[data-theme="custom-dark"] {
+    --color-primary: var(--theme-custom-a);
+    --color-accent: var(--theme-custom-b);
+}
+
+[data-theme="custom-light"] {
+    --color-primary: var(--theme-custom-a);
+    --color-accent: var(--theme-custom-b);
+}
+
+/* Thème clair — mêmes tokens, valeurs différentes. */
+[data-theme="light"],
+[data-theme="custom-light"] {
+    --color-background: #f6f8fa;
+    --color-surface: #ffffff;
+    --color-surface-raised: #ffffff;
+    --color-border: #d8dee4;
+    --color-text: #1f2328;
+    --color-text-muted: #59636e;
+    --color-text-inverse: #ffffff;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 8%);
+    --shadow-md: 0 8px 24px rgb(0 0 0 / 12%);
+    --color-focus-ring: color-mix(in srgb, var(--color-primary) 35%, transparent);
+    --shadow-card-color: rgb(15 23 42 / 12%);
+    --shadow-card-inset: rgb(255 255 255 / 60%);
+}

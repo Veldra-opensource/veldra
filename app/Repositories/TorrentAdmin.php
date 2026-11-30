@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AtlasTorrent\Repositories;
+
+/**
+ * Vue d'administration : recherche tous statuts et marquage freeleech.
+ *
+ * Consommé par `TorrentRepository`, qui fournit les clauses partagées
+ * (`searchClause()`, `listSelect()`, `listQuery()`…) et la connexion.
+ */
+trait TorrentAdmin
+{
+    /**
+     * Catalogue en ligne, dans la forme attendue par le diagnostic global.
+     *
+     * Volontairement maigre : le diagnostic croise ces lignes avec les
+     * compteurs du tracker, et charger les descriptions rendues de tout le
+     * catalogue pour n'afficher qu'un titre serait du gaspillage.
+     *
+     * @return list<array{id: int, title: string, info_hash: string, is_public: bool, is_freeleech: bool, freeleech_auto: bool, swarm_alerted_at: string|null, public_seeders: int, public_leechers: int, created_at: string}>
+     */
+    public function allActiveForDiagnostic(): array
+    {
+        $rows = $this->connection->select(
+            "SELECT `id`, `title`, `info_hash`, `is_public`, `is_freeleech`, `freeleech_auto`,
+                    `swarm_alerted_at`, `public_seeders`, `public_leechers`, `created_at`
+             FROM `torrents`
+             WHERE `status` = 'active'
+             ORDER BY `id`",
+        );
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'title' => (string) $row['title'],
+            'info_hash' => (string) $row['info_hash'],
+            'is_public' => (bool) $row['is_public'],
+            'is_freeleech' => (bool) $row['is_freeleech'],
+            'freeleech_auto' => (bool) $row['freeleech_auto'],
+            'swarm_alerted_at' => $row['swarm_alerted_at'],
+            'public_seeders' => (int) $row['public_seeders'],
+            'public_leechers' => (int) $row['public_leechers'],
+            'created_at' => (string) $row['created_at'],
+        ], $rows);
+    }
+    /**
+     * Recherche du panneau d'administration, tous statuts confondus.
+     *
+     * Le catalogue public n'expose que les torrents en ligne : ni les
+     * publications en attente, ni celles retirées. Le staff a besoin des trois,
+     * sans quoi un torrent refusé par erreur est introuvable.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function adminList(string $search, string $status, int $limit, int $offset): array
+    {
+        [$where, $params] = $this->adminFilters($search, $status);
+
+        return $this->connection->select(
+            'SELECT t.`id`, t.`title`, t.`status`, t.`is_public`, t.`is_freeleech`,
+                    t.`size_bytes`, t.`seeders`, t.`leechers`, t.`created_at`,
+                    c.`name` AS `category_name`,
+                    u.`username` AS `uploader_name`
+             FROM `torrents` t
+             LEFT JOIN `torrent_categories` c ON c.`id` = t.`category_id`
+             LEFT JOIN `users` u ON u.`id` = t.`uploader_id`
+             WHERE ' . $where . '
+             ORDER BY t.`id` DESC
+             LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset),
+            $params,
+        );
+    }
+    public function adminCount(string $search, string $status): int
+    {
+        [$where, $params] = $this->adminFilters($search, $status);
+
+        return (int) $this->connection->scalar(
+            'SELECT COUNT(*) FROM `torrents` t
+             LEFT JOIN `users` u ON u.`id` = t.`uploader_id`
+             WHERE ' . $where,
+            $params,
+        );
+    }
+    /**
+     * Condition et paramètres communs à la liste et à son décompte.
+     *
+     * Partagés pour que la pagination ne puisse pas porter sur un ensemble
+     * différent de celui qu'elle prétend compter.
+     *
+     * @return array{0: string, 1: array<string, mixed>}
+     */
+    private function adminFilters(string $search, string $status): array
+    {
+        $conditions = ['1 = 1'];
+        $params = [];
+
+        if (in_array($status, ['active', 'pending', 'removed'], true)) {
+            $conditions[] = 't.`status` = :status';
+            $params['status'] = $status;
+        }
+
+        $search = trim($search);
+
+        if ($search !== '') {
+            [
+                'where' => $searchWhere,
+                'bindings' => $searchBindings,
+            ] = $this->searchClause($search, 't.');
+
+            // Un identifiant se cherche aussi bien qu'un titre : le staff
+            // arrive souvent avec un numéro tiré d'un signalement.
+            // Un placeholder nommé ne peut pas servir deux fois : la
+            // préparation est native (ATTR_EMULATE_PREPARES à false), et PDO
+            // ne réécrit alors pas les répétitions.
+            if (ctype_digit($search)) {
+                $conditions[] = '(t.`id` = :id OR ' . $searchWhere . ' OR u.`username` LIKE :like_user)';
+                $params['id'] = (int) $search;
+            } else {
+                $conditions[] = '(' . $searchWhere . ' OR u.`username` LIKE :like_user OR t.`info_hash` = :hash)';
+                $params['hash'] = strtolower($search);
+            }
+
+            $params += $searchBindings;
+            $params['like_user'] = '%' . $search . '%';
+        }
+
+        return [implode(' AND ', $conditions), $params];
+    }
+    /**
+     * Pose ou lève le marquage freeleech d'un torrent.
+     *
+     * Le drapeau n'était posé qu'à la publication : le droit
+     * `torrent.freeleech` existait sans qu'aucun écran ne permette de s'en
+     * servir ensuite.
+     */
+    public function setFreeleech(int $id, bool $isFreeleech): void
+    {
+        // Le staff décide sans échéance : poser le drapeau à la main efface la
+        // date de publication, le lever aussi. C'est une décision explicite,
+        // elle n'a pas à s'éteindre toute seule au bout de trois jours.
+        $this->connection->execute(
+            'UPDATE `torrents`
+             SET `is_freeleech` = :f, `freeleech_until` = NULL
+             WHERE `id` = :id',
+            ['f' => $isFreeleech ? 1 : 0, 'id' => $id],
+        );
+    }
+}

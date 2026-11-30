@@ -1,0 +1,495 @@
+/**
+ * Pages d'authentification.
+ *
+ * Première impression du site : arrière-plan animé, carte en verre dépoli,
+ * entrée en fondu (UI.md). Tout est produit en CSS — aucune image externe, ce
+ * que la CSP interdirait de toute façon.
+ */
+
+.app--auth {
+    /* Contexte d'empilement pour que l'arrière-plan reste derrière la carte. */
+    position: relative;
+    display: flex;
+    min-height: 100vh;
+
+    /* `overflow: hidden` bornait la page à la hauteur de l'écran : dès qu'une
+       carte dépassait — le formulaire de contact, l'inscription sur un écran
+       court — la fin devenait inatteignable, bouton de retour compris. Seul le
+       débordement horizontal est bridé, celui que l'arrière-plan pourrait
+       provoquer. */
+    overflow-x: hidden;
+    overflow-y: auto;
+    background-color: var(--color-background);
+}
+
+/* --- Arrière-plan --------------------------------------------------------- */
+
+/*
+ * Deux couches superposées : un dégradé profond qui donne la couleur, une
+ * grille fine qui donne la texture et l'échelle.
+ */
+.auth-backdrop {
+    /* Le dragon accompagne le décor sans jamais disputer l'attention au
+     * formulaire : il reste plus effacé qu'ailleurs (dragon.css). */
+    --dragon-opacity: 0.3;
+
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(60rem 40rem at 15% -10%, color-mix(in srgb, var(--color-primary) 22%, transparent), transparent 60%),
+        radial-gradient(50rem 35rem at 85% 110%, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent 60%),
+        var(--color-background);
+}
+
+.auth-backdrop::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(to right, var(--color-border) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--color-border) 1px, transparent 1px);
+    background-size: 3rem 3rem;
+    opacity: 0.25;
+    /* La grille s'estompe vers les bords : elle suggère la profondeur sans
+       encadrer la page. */
+    /* Masque : seule l'opacité compte ici, la couleur est sans effet. */
+    mask-image: radial-gradient(70% 60% at 50% 40%, black 30%, transparent 100%);
+}
+
+/*
+ * Halos colorés en mouvement lent. Le flou les rend diffus : ils habillent le
+ * fond sans jamais entrer en concurrence avec le formulaire.
+ */
+.auth-backdrop__glow {
+    position: absolute;
+    border-radius: var(--radius-full);
+    filter: blur(80px);
+    opacity: 0.5;
+    will-change: transform;
+}
+
+.auth-backdrop__glow--primary {
+    top: -12rem;
+    left: -8rem;
+    width: 34rem;
+    height: 34rem;
+    background: radial-gradient(circle, var(--color-primary), transparent 70%);
+    animation: auth-drift 22s var(--easing) infinite alternate;
+}
+
+.auth-backdrop__glow--accent {
+    right: -10rem;
+    bottom: -14rem;
+    width: 30rem;
+    height: 30rem;
+    background: radial-gradient(circle, var(--color-accent), transparent 70%);
+    animation: auth-drift 28s var(--easing) infinite alternate-reverse;
+}
+
+@keyframes auth-drift {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to { transform: translate3d(4rem, 3rem, 0) scale(1.15); }
+}
+
+/* --- Mise en page --------------------------------------------------------- */
+
+.auth {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-6);
+    width: 100%;
+    padding: var(--space-8) var(--space-4);
+}
+
+.auth__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-text);
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    animation: auth-rise 600ms var(--easing) both;
+}
+
+.auth__mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    border-radius: var(--radius-md);
+    box-shadow: 0 0 24px color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+
+/* --- Carte ---------------------------------------------------------------- */
+
+.auth-card {
+    position: relative;
+    width: 100%;
+    max-width: 27rem;
+    padding: var(--space-8);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    /* Verre pur : aucune teinte propre, le décor — halos et dragon — traverse
+     * la carte. Seul le flou la matérialise, avec la bordure et l'ombre.
+     *
+     * Le flou est recalibré au plus léger qui fasse le travail : à chaque
+     * image le navigateur refloute tout ce qui passe derrière la carte, c'est
+     * le poste le plus coûteux de la page. will-change pré-alloue la couche
+     * et évite une recomposition complète à chaque frame. */
+    background-color: transparent;
+    backdrop-filter: blur(12px) saturate(120%);
+    will-change: backdrop-filter;
+    box-shadow:
+        0 24px 60px var(--shadow-card-color),
+        inset 0 1px 0 var(--shadow-card-inset);
+    animation: auth-rise 700ms var(--easing) 80ms both;
+}
+
+/* Liseré lumineux sur l'arête supérieure, qui détache la carte du fond. */
+.auth-card::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 12%;
+    width: 76%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-primary), transparent);
+    opacity: 0.7;
+}
+
+.auth-card--wide {
+    max-width: 34rem;
+}
+
+.auth-card__title {
+    margin: 0 0 var(--space-2);
+    font-size: 1.625rem;
+    letter-spacing: -0.02em;
+}
+
+.auth-card__subtitle {
+    margin: 0 0 var(--space-6);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+}
+
+.auth-card__preview {
+    margin: 0 0 var(--space-6);
+    padding: var(--space-4);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius);
+    background-color: color-mix(in srgb, var(--color-accent) 8%, transparent);
+    font-size: 0.875rem;
+}
+
+.auth-card__preview-title {
+    margin: 0 0 var(--space-2);
+    font-weight: 600;
+    color: var(--color-accent);
+}
+
+.auth-card__preview-creds {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+}
+
+.auth-card__preview-creds dt {
+    color: var(--color-text-muted);
+}
+
+.auth-card__preview-creds dd {
+    margin: 0;
+    font-family: var(--font-mono, monospace);
+    user-select: all;
+}
+
+.auth-card__preview-note {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.auth-card__footer {
+    margin: var(--space-6) 0 0;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    text-align: center;
+}
+
+/* --- Champs --------------------------------------------------------------- */
+
+/*
+ * Les champs des pages d'authentification sont plus hauts et plus contrastés
+ * que ceux du reste du site : ce sont les seuls éléments de la page.
+ */
+.app--auth .field__input {
+    padding: var(--space-3);
+    background-color: color-mix(in srgb, var(--color-background) 70%, transparent);
+}
+
+.app--auth .field__input:focus {
+    background-color: var(--color-background);
+}
+
+/* --- Boutons pleine largeur ----------------------------------------------- */
+
+/*
+ * Sur une carte étroite, un libellé long (« J'ai conservé mes codes… ») dépassait du bouton :
+ * `.button` interdit le retour à la ligne. Ici, il passe à la ligne et reste
+ * centré.
+ */
+.app--auth .button--block {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+/* --- Bouton principal ----------------------------------------------------- */
+
+.app--auth .button--primary {
+    padding-block: var(--space-3);
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    font-weight: 600;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+
+.app--auth .button--primary:hover {
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--color-primary) 42%, transparent);
+    transform: translateY(-1px);
+}
+
+.app--auth .button--primary:active {
+    transform: translateY(0);
+}
+
+/* --- Codes de récupération ------------------------------------------------ */
+
+.recovery-codes__item {
+    background-color: color-mix(in srgb, var(--color-background) 80%, transparent);
+    transition: border-color var(--duration-fast) var(--easing);
+}
+
+.recovery-codes__item:hover {
+    border-color: var(--color-primary);
+}
+
+/* --- Animations ----------------------------------------------------------- */
+
+@keyframes auth-rise {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/*
+ * Préférence système respectée (UI.md) : le décor reste, le mouvement s'arrête.
+ * Les halos figés conservent leur rôle décoratif sans animation.
+ */
+@media (prefers-reduced-motion: reduce) {
+    .auth-backdrop__glow,
+    .auth__brand,
+    .auth-card {
+        animation: none;
+    }
+
+    .recovery-choice {
+        transition: none;
+    }
+}
+
+/* --- Contrôle de force ---------------------------------------------------- */
+
+/*
+ * Liste d'exigences qui se cochent pendant la frappe. Discrète tant qu'elle
+ * n'est pas satisfaite : c'est un guide, pas un reproche — les vraies erreurs
+ * ont leur propre traitement, en rouge, après envoi.
+ */
+.strength {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
+
+.strength__item {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: baseline;
+    color: var(--color-text-muted);
+    transition: color 160ms var(--easing);
+}
+
+.strength__item--ok {
+    color: var(--color-success);
+}
+
+.strength__mark {
+    text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .strength__item {
+        transition: none;
+    }
+}
+
+/* --- Génération et sauvegarde des secrets ---------------------------------- */
+
+.credential-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+/*
+ * Bloc de sauvegarde, juste avant le bouton de création : on met de côté, puis
+ * on valide. Le trait au-dessus marque qu'on quitte la saisie.
+ */
+.credential-export {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    margin: var(--space-5) 0 var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+}
+
+.credential-export__note,
+.credential-export__message {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+}
+
+.credential-export__message:not(:empty) {
+    color: var(--color-success);
+}
+
+/* Désactivé tant que les trois champs ne tiennent pas : un fichier incomplet
+   serait pire qu'aucun fichier, et l'état doit se voir avant le clic. */
+.credential-export__action[disabled] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* --- Aiguillage de récupération ------------------------------------------- */
+
+/*
+ * Trois issues à une même impasse : mot de passe perdu, code secret perdu, ou
+ * les deux. Elles ne s'enchaînent pas, elles s'excluent — chacune est donc un
+ * bloc autonome, et non un point d'une liste à puces. La liste reste une liste
+ * dans le balisage, parce que c'en est une pour qui navigue au clavier ou à la
+ * synthèse vocale ; seules les puces disparaissent.
+ */
+.recovery-choices {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.recovery-choice {
+    display: grid;
+    gap: var(--space-2);
+    /* La colonne est bornée : sans cela, une piste de grille implicite
+       s'ajusterait au texte le plus long et déborderait la carte. */
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: color-mix(in srgb, var(--color-surface) 55%, transparent);
+    transition: border-color 160ms var(--easing), background-color 160ms var(--easing);
+}
+
+.recovery-choice:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border));
+    background-color: color-mix(in srgb, var(--color-surface) 80%, transparent);
+}
+
+.recovery-choice__title {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.recovery-choice__text {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+}
+
+/* Le bouton ne s'étire pas à la largeur du bloc : il porte une action, pas une
+   validation de formulaire — l'étirer lui donnerait le poids de l'essentiel. */
+.recovery-choice .button {
+    justify-self: start;
+    margin-top: var(--space-1);
+}
+
+/*
+ * Le dernier recours se distingue : il engage une démarche humaine, plus lente
+ * et plus intrusive que les deux autres. Le trait qui l'annonce sépare ce qu'on
+ * résout seul de ce qui demande l'intervention du staff.
+ */
+.recovery-choice--last {
+    margin-top: var(--space-2);
+    border-style: dashed;
+    background-color: transparent;
+}
+
+/* --- Thème clair ---------------------------------------------------------- */
+
+[data-theme="light"] .auth-backdrop,
+[data-theme="custom-light"] .auth-backdrop {
+    background:
+        radial-gradient(60rem 40rem at 15% -10%, color-mix(in srgb, var(--color-primary) 14%, transparent), transparent 60%),
+        radial-gradient(50rem 35rem at 85% 110%, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent 60%),
+        var(--color-background);
+}
+
+[data-theme="light"] .auth-backdrop__glow,
+[data-theme="custom-light"] .auth-backdrop__glow {
+    opacity: 0.3;
+}
+
+/* --- Petits écrans -------------------------------------------------------- */
+
+@media (max-width: 30rem) {
+    .auth-card {
+        padding: var(--space-6) var(--space-4);
+    }
+
+    .auth-card__title {
+        font-size: 1.375rem;
+    }
+}

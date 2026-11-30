@@ -1,0 +1,353 @@
+/**
+ * Tableau de bord.
+ *
+ * Grille de douze colonnes : les blocs déclarent leur emprise plutôt que d'être
+ * placés un à un, ce qui permet d'en ajouter sans redéfinir la mise en page.
+ */
+
+.dash {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: var(--space-4);
+}
+
+/* Les largeurs sont calculées pour que chaque rangée fasse exactement douze
+   colonnes : identité + ratio + hit & run, puis progression + les trois
+   indicateurs. Une carte ajoutée sans revoir ces valeurs laisse un trou en fin
+   de rangée — c'est ce qui est arrivé à l'arrivée du Hit & Run. */
+.dash__identity { grid-column: span 5; }
+.dash__ratio    { grid-column: span 4; }
+.dash__hr       { grid-column: span 3; }
+.dash__level    { grid-column: span 3; }
+.dash__stat     { grid-column: span 3; }
+.dash__activity { grid-column: span 6; }
+.dash__feed     { grid-column: span 6; }
+.dash__torrents { grid-column: span 12; }
+/* Les concours et les messages se partagent une rangée ; les objectifs la
+   suivent entièrement. */
+.dash__events   { grid-column: span 6; }
+.dash__messages { grid-column: span 6; }
+.dash__goals    { grid-column: span 12; }
+.dash__actions  { grid-column: span 12; }
+
+/* --- Carte d'identité ------------------------------------------------------ */
+
+.identity {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.identity__name {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.identity__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.identity__since {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+/* --- Ratio ----------------------------------------------------------------- */
+
+.ratio {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.ratio__gauge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    flex-shrink: 0;
+}
+
+/* Le qualificatif est placé sous la jauge : à l'intérieur, un mot un peu long
+   chevauchait le chiffre. */
+.ratio__state {
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.ratio__state--bon    { color: var(--color-success); }
+.ratio__state--moyen  { color: var(--color-warning); }
+.ratio__state--faible { color: var(--color-danger); }
+.ratio__state--neutre { color: var(--color-text-muted); }
+
+.ratio__detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.ratio__line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    font-size: 0.875rem;
+}
+
+.ratio__line dt {
+    color: var(--color-text-muted);
+}
+
+.ratio__line dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Activité -------------------------------------------------------------- */
+
+.activity {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-3);
+}
+
+.activity__cell {
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+    text-align: center;
+}
+
+.activity__value {
+    font-family: var(--font-mono);
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.activity__value--seed  { color: var(--color-success); }
+.activity__value--leech { color: var(--color-info); }
+
+.activity__label {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* --- Fil d'activité --------------------------------------------------------- */
+
+.feed {
+    display: flex;
+    flex-direction: column;
+}
+
+.feed__item {
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.feed__item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.feed__dot {
+    flex-shrink: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-top: 0.4rem;
+    border-radius: var(--radius-full);
+    background-color: var(--color-primary);
+}
+
+.feed__text {
+    font-size: 0.875rem;
+}
+
+.feed__time {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+/* --- Progression ------------------------------------------------------------ */
+
+.level {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    height: 100%;
+}
+
+.level__number {
+    font-family: var(--font-mono);
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+}
+
+.level__next {
+    margin-top: auto;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+/* --- Adaptation ------------------------------------------------------------- */
+
+@media (max-width: 80rem) {
+    .dash__identity { grid-column: span 6; }
+    .dash__ratio    { grid-column: span 6; }
+    /* Hit & run et progression se partagent une rangée, les trois indicateurs
+       la suivante : cinq cartes de même largeur en laisseraient une seule sur
+       la dernière ligne. */
+    .dash__hr       { grid-column: span 6; }
+    .dash__level    { grid-column: span 6; }
+    .dash__stat     { grid-column: span 4; }
+    .dash__activity { grid-column: span 12; }
+    .dash__feed     { grid-column: span 12; }
+    .dash__events,
+    .dash__messages { grid-column: span 12; }
+}
+
+@media (max-width: 56rem) {
+    .dash__identity,
+    .dash__ratio,
+    .dash__hr,
+    .dash__level { grid-column: span 6; }
+
+    /* Les indicateurs restent à trois de front : à demi-largeur, ils sont un
+       nombre impair et le dernier se retrouverait seul sur sa rangée. */
+    .dash__stat { grid-column: span 4; }
+}
+
+@media (max-width: 40rem) {
+    .dash > * { grid-column: span 12 !important; }
+
+    .ratio {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .ratio__detail {
+        width: 100%;
+    }
+}
+
+/* --- Badges ------------------------------------------------------------------- */
+
+.badge-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.badge-list__item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0.125rem var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background-color: var(--color-surface-raised);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.badge-list__icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--color-accent);
+}
+
+/* --- Concours et messages (mini-listes) ------------------------------------- */
+/* Deux listes compactes : une action à droite, le libellé à gauche. */
+
+.mini-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.mini-list__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+}
+
+.mini-list__title {
+    font-weight: 600;
+}
+
+.mini-list__title .badge {
+    margin-left: var(--space-2);
+}
+
+.mini-list__meta {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    margin-top: 0.25rem;
+}
+
+/* --- Objectifs communautaires ------------------------------------------------ */
+/* Une rangée de cibles : chaque carte porte sa jauge de progression. Sur
+ * écran étroit elles s'empilent une à une. */
+
+.goals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: var(--space-3);
+}
+
+.goals__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+}
+
+.goals__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.goals__title {
+    font-weight: 600;
+}
+
+.goals__desc {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}

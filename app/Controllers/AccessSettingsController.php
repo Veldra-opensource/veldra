@@ -1,0 +1,163 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AtlasTorrent\Controllers;
+
+use AtlasTorrent\Services\PublicUrl;
+use AtlasTorrent\Core\Controller;
+use AtlasTorrent\Repositories\UserRssKeyRepository;
+use AtlasTorrent\Core\Config;
+use AtlasTorrent\Core\Exceptions\ForbiddenException;
+use AtlasTorrent\Core\Http\Request;
+use AtlasTorrent\Core\Http\Response;
+use AtlasTorrent\Core\Session\SessionStore;
+use AtlasTorrent\Core\View\View;
+use AtlasTorrent\Repositories\UserCredentialRepository;
+use AtlasTorrent\Services\AccountService;
+use AtlasTorrent\Services\ApiTokenService;
+use AtlasTorrent\Services\AuthService;
+use AtlasTorrent\Services\Torrent\AnnounceUrlBuilder;
+
+/**
+ * Réglages — accès : clé d'announce et jetons d'API.
+ *
+ * La clé d'announce était régénérable sans jamais être affichée : impossible de
+ * configurer un client torrent sans la connaître.
+ */
+final class AccessSettingsController extends Controller
+{
+    /** Clé de session portant le jeton fraîchement créé. */
+    private const TOKEN_KEY = '__new_api_token';
+
+    public function __construct(
+        View $view,
+        SessionStore $session,
+        private readonly AuthService $auth,
+        private readonly AccountService $account,
+        private readonly ApiTokenService $tokens,
+        private readonly UserCredentialRepository $credentials,
+        private readonly AnnounceUrlBuilder $announce,
+        private readonly UserRssKeyRepository $rssKeys,
+        private readonly Config $config,
+        private readonly ?PublicUrl $publicUrlService = null,
+    ) {
+        parent::__construct($view, $session);
+    }
+
+    public function index(): Response
+    {
+        $userId = $this->userId();
+        $passkey = (string) $this->credentials->passkey($userId);
+
+        return $this->render('settings.access', [
+            'title' => 'Accès',
+            'active' => 'settings',
+            'section' => 'acces',
+            'passkey' => $passkey,
+            'announceUrls' => $this->announce->forPasskey($passkey),
+            'trackerConfigured' => $this->announce->isConfigured(),
+            'tokens' => $this->tokens->activeFor($userId),
+            'maxTokens' => ApiTokenService::MAX_ACTIVE,
+            // Affiché une seule fois, juste après création.
+            'newToken' => $this->session->getFlash(self::TOKEN_KEY),
+            // Trois clés, trois usages, trois portées. Les réunir ici évite de
+            // faire chercher : c'est la page où l'on vient quand une
+            // application demande « votre clé ».
+            'rssKey' => $this->rssKeys->rssKey($userId),
+            'siteUrl' => $this->publicUrl(),
+        ]);
+    }
+
+    /** Régénère la clé d'announce. Exige le mot de passe actuel. */
+    /**
+     * Remplace la clé de flux RSS.
+     *
+     * Le mot de passe est exigé comme pour la clé d'annonce : les deux gestes
+     * coupent quelque chose — des torrents en cours d'un côté, le flux d'un
+     * agrégateur de l'autre — et rien ne justifie que l'un soit plus facile à
+     * déclencher par mégarde que l'autre.
+     */
+    public function regenerateRssKey(Request $request): Response
+    {
+        $data = $this->validate($request, ['current_password' => 'required|string|max:255']);
+
+        try {
+            $this->account->assertPassword($this->userId(), (string) $data['current_password']);
+        } catch (ForbiddenException $refus) {
+            $this->flash('danger', $refus->getMessage());
+
+            return $this->redirect('/parametres/acces');
+        }
+
+        $this->rssKeys->regenerateRssKey($this->userId());
+
+        $this->flash('warning', 'Clé RSS régénérée. Mettez à jour votre agrégateur.');
+
+        return $this->redirect('/parametres/acces');
+    }
+
+    public function regeneratePasskey(Request $request): Response
+    {
+        $data = $this->validate($request, ['current_password' => 'required|string|max:255']);
+
+        try {
+            $this->account->regeneratePasskey($this->userId(), (string) $data['current_password']);
+        } catch (ForbiddenException $refus) {
+            $this->flash('danger', $refus->getMessage());
+
+            return $this->redirect('/parametres/acces');
+        }
+
+        $this->flash('warning', 'Clé régénérée. Mettez à jour vos clients torrent.');
+
+        return $this->redirect('/parametres/acces');
+    }
+
+    public function createToken(Request $request): Response
+    {
+        $data = $this->validate($request, [
+            'name' => 'required|string|max:60',
+        ], [
+            'name.required' => 'Donnez un nom à ce jeton pour le reconnaître plus tard.',
+        ]);
+
+        try {
+            $token = $this->tokens->create($this->userId(), (string) $data['name']);
+        } catch (ForbiddenException $refus) {
+            $this->flash('danger', $refus->getMessage());
+
+            return $this->redirect('/parametres/acces');
+        }
+
+        $this->session->flash(self::TOKEN_KEY, $token['token']);
+        $this->flash('warning', 'Jeton créé. Copiez-le maintenant : il ne sera plus affiché.');
+
+        return $this->redirect('/parametres/acces');
+    }
+
+    public function revokeToken(Request $request): Response
+    {
+        try {
+            $this->tokens->revoke((int) $request->route('id'), $this->userId());
+            $this->flash('success', 'Jeton révoqué.');
+        } catch (ForbiddenException $refus) {
+            $this->flash('danger', $refus->getMessage());
+        }
+
+        return $this->redirect('/parametres/acces');
+    }
+
+    private function userId(): int
+    {
+        return $this->auth->id() ?? throw new ForbiddenException();
+    }
+
+    /**
+     * Adresse publique du site : jamais une IP (voir PublicUrl).
+     */
+    private function publicUrl(): string
+    {
+        return ($this->publicUrlService ?? new PublicUrl($this->config))->base();
+    }
+}

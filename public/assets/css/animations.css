@@ -1,0 +1,67 @@
+/**
+ * Animations partagées.
+ *
+ * Toutes brèves et discrètes : elles accompagnent une action, elles ne la font
+ * pas attendre (UI.md).
+ */
+
+@keyframes fade-rise {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes drop-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes pulse-soft {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+}
+
+@keyframes skeleton-sweep {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+}
+
+/*
+ * Apparition en cascade : les éléments d'une même grille entrent l'un après
+ * l'autre. Le décalage est porté par une variable pour que la vue le règle
+ * sans écrire de style en ligne.
+ */
+.animate-rise {
+    animation: fade-rise 500ms var(--easing) both;
+    animation-delay: calc(var(--stagger, 0) * 60ms);
+}
+
+/* Préférence système : le mouvement s'arrête, la mise en page reste. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

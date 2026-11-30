@@ -1,0 +1,289 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Sauvegarde des deux bases et des fichiers déposés.
+ *
+ * Usage :
+ *   php bin/backup                  sauvegarde complète
+ *   php bin/backup --verifier       vérifie la dernière sauvegarde sans en créer
+ *
+ * Le cron système peut l'appeler chaque nuit :
+ *   30 4 * * * php /chemin/du/site/bin/backup >> storage/logs/backup.log 2>&1
+ *
+ * Une sauvegarde qu'on n'a jamais restaurée n'est pas une sauvegarde. Chaque
+ * archive produite ici est donc relue immédiatement après son écriture :
+ * l'archive s'ouvre, le fichier SQL contient bien la marque de fin que
+ * `mysqldump` écrit en dernier, et la taille n'est pas dérisoire. Une
+ * sauvegarde tronquée par un disque plein échoue bruyamment plutôt que de
+ * dormir en silence jusqu'au jour où on en aurait eu besoin.
+ *
+ * Les deux bases sont dumpées séparément : `atlas_web` et `atlas_tracker` ont
+ * des cycles de vie distincts et se restaurent indépendamment.
+ */
+
+use AtlasTorrent\Core\Env;
+
+$basePath = dirname(__DIR__);
+
+require $basePath . '/vendor/autoload.php';
+
+if (PHP_SAPI !== 'cli') {
+    exit("Ce script s'exécute en ligne de commande uniquement.\n");
+}
+
+Env::load($basePath . '/.env');
+
+$destination = $basePath . '/storage/backups';
+$retentionJours = (int) Env::get('BACKUP_RETENTION_DAYS', 14);
+
+if (!is_dir($destination) && !mkdir($destination, 0750, true) && !is_dir($destination)) {
+    fwrite(STDERR, "Impossible de créer {$destination}.\n");
+    exit(1);
+}
+
+/**
+ * Rend une archive illisible depuis le web si le répertoire venait à s'y
+ * retrouver : une sauvegarde contient tous les comptes du site.
+ */
+if (!file_exists($destination . '/.htaccess')) {
+    file_put_contents($destination . '/.htaccess', "Require all denied\n");
+}
+
+/**
+ * Vérifie qu'un dump est exploitable : lisible, terminé, non dérisoire.
+ */
+$verifierDump = static function (string $chemin): ?string {
+    if (!is_file($chemin)) {
+        return 'fichier absent';
+    }
+
+    $taille = (int) filesize($chemin);
+
+    if ($taille < 1024) {
+        return sprintf('trop petit (%d octets)', $taille);
+    }
+
+    $poignee = gzopen($chemin, 'rb');
+
+    if ($poignee === false) {
+        return 'archive illisible';
+    }
+
+    // `mysqldump` écrit cette ligne en dernier : sa présence prouve que le
+    // dump n'a pas été coupé en cours d'écriture.
+    $queue = '';
+
+    while (!gzeof($poignee)) {
+        $queue = substr($queue . gzread($poignee, 8192), -4096);
+    }
+
+    gzclose($poignee);
+
+    if (!str_contains($queue, 'Dump completed')) {
+        return 'dump incomplet (marque de fin absente)';
+    }
+
+    return null;
+};
+
+// --- Vérification seule -----------------------------------------------------
+if (in_array('--verifier', $argv, true)) {
+    $archives = glob($destination . '/*.{sql.gz,tar.gz}', GLOB_BRACE) ?: [];
+
+    if ($archives === []) {
+        fwrite(STDERR, "Aucune sauvegarde à vérifier dans {$destination}.\n");
+        exit(1);
+    }
+
+    $mauvaises = 0;
+
+    foreach ($archives as $archive) {
+        $probleme = str_ends_with($archive, '.tar.gz')
+            ? (exec(sprintf('tar -tzf %s > /dev/null 2>&1 && echo ok', escapeshellarg($archive))) === 'ok'
+                ? null
+                : 'archive corrompue')
+            : $verifierDump($archive);
+
+        if ($probleme === null) {
+            printf("  ✓ %s\n", basename($archive));
+
+            continue;
+        }
+
+        ++$mauvaises;
+        fwrite(STDERR, sprintf("  ✗ %s : %s\n", basename($archive), $probleme));
+    }
+
+    exit($mauvaises > 0 ? 1 : 0);
+}
+
+$horodatage = date('Y-m-d_His');
+$erreurs = [];
+$produits = [];
+
+$bases = [
+    'web' => [
+        'host' => Env::get('DB_HOST', '127.0.0.1'),
+        'port' => (int) Env::get('DB_PORT', 3306),
+        'name' => Env::get('DB_DATABASE', 'atlas_web'),
+        'user' => Env::get('DB_MIGRATION_USERNAME', ''),
+        'pass' => Env::get('DB_MIGRATION_PASSWORD', ''),
+    ],
+];
+
+// Le tracker a son propre `.env` : sans lui, on ne sauvegarde que le web
+// plutôt que d'échouer entièrement.
+if (is_file($basePath . '/tracker/.env')) {
+    // Lecture à la main : `parse_ini_file` refuse les commentaires du fichier
+    // (parenthèses, accents), qui sont pourtant parfaitement valides ici.
+    $trackerEnv = [];
+
+    foreach (file($basePath . '/tracker/.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $ligne) {
+        $ligne = trim($ligne);
+
+        if ($ligne === '' || str_starts_with($ligne, '#') || !str_contains($ligne, '=')) {
+            continue;
+        }
+
+        [$clef, $valeur] = explode('=', $ligne, 2);
+        $trackerEnv[trim($clef)] = trim(trim($valeur), "\"'");
+    }
+
+    $bases['tracker'] = [
+        'host' => $trackerEnv['DB_HOST'] ?? '127.0.0.1',
+        'port' => (int) ($trackerEnv['DB_PORT'] ?? 3306),
+        'name' => $trackerEnv['DB_DATABASE'] ?? 'atlas_tracker',
+        'user' => $trackerEnv['DB_MIGRATION_USERNAME'] ?? '',
+        'pass' => $trackerEnv['DB_MIGRATION_PASSWORD'] ?? '',
+    ];
+}
+
+foreach ($bases as $etiquette => $base) {
+    if ($base['user'] === '') {
+        $erreurs[] = sprintf('%s : identifiants de migration absents du .env', $etiquette);
+
+        continue;
+    }
+
+    $fichier = sprintf('%s/%s_%s.sql.gz', $destination, $base['name'], $horodatage);
+
+    // Le mot de passe passe par l'environnement du processus : en argument, il
+    // serait visible de tout le système dans la liste des processus.
+    $commande = sprintf(
+        'MYSQL_PWD=%s mysqldump --protocol=TCP --host=%s --port=%d --user=%s '
+        . '--single-transaction --quick --routines --triggers --default-character-set=utf8mb4 %s '
+        . '2>/dev/null | gzip -9 > %s',
+        escapeshellarg((string) $base['pass']),
+        escapeshellarg((string) $base['host']),
+        $base['port'],
+        escapeshellarg((string) $base['user']),
+        escapeshellarg((string) $base['name']),
+        escapeshellarg($fichier),
+    );
+
+    exec($commande, $sortie, $code);
+
+    if ($code !== 0) {
+        $erreurs[] = sprintf('%s : mysqldump a échoué (code %d)', $etiquette, $code);
+        @unlink($fichier);
+
+        continue;
+    }
+
+    $probleme = $verifierDump($fichier);
+
+    if ($probleme !== null) {
+        $erreurs[] = sprintf('%s : %s', $etiquette, $probleme);
+        @unlink($fichier);
+
+        continue;
+    }
+
+    chmod($fichier, 0640);
+    $produits[] = sprintf('%s (%s)', basename($fichier), formaterTaille((int) filesize($fichier)));
+}
+
+// --- Fichiers déposés ------------------------------------------------------
+// Les avatars, bannières et pièces jointes ne sont pas en base : une
+// restauration qui ne les emporte pas laisse un site aux images cassées.
+$uploads = $basePath . '/storage/uploads';
+
+if (is_dir($uploads)) {
+    $archive = sprintf('%s/uploads_%s.tar.gz', $destination, $horodatage);
+
+    exec(sprintf(
+        'tar -czf %s -C %s uploads 2>/dev/null',
+        escapeshellarg($archive),
+        escapeshellarg($basePath . '/storage'),
+    ), $sortie, $code);
+
+    if ($code !== 0 || !is_file($archive)) {
+        $erreurs[] = 'fichiers déposés : archive impossible';
+        @unlink($archive);
+    } else {
+        // Une archive tar se relit sans être extraite : si son catalogue est
+        // illisible, elle est inutilisable.
+        exec(sprintf('tar -tzf %s > /dev/null 2>&1', escapeshellarg($archive)), $sortie, $code);
+
+        if ($code !== 0) {
+            $erreurs[] = 'fichiers déposés : archive corrompue';
+            @unlink($archive);
+        } else {
+            chmod($archive, 0640);
+            $produits[] = sprintf('%s (%s)', basename($archive), formaterTaille((int) filesize($archive)));
+        }
+    }
+}
+
+// --- Rotation ---------------------------------------------------------------
+$supprimees = 0;
+$limite = time() - $retentionJours * 86400;
+
+foreach (glob($destination . '/*.{sql.gz,tar.gz}', GLOB_BRACE) ?: [] as $ancienne) {
+    if (filemtime($ancienne) < $limite) {
+        @unlink($ancienne);
+        ++$supprimees;
+    }
+}
+
+// --- Compte rendu -----------------------------------------------------------
+$prefixe = '[' . date('Y-m-d H:i:s') . ']';
+
+foreach ($produits as $produit) {
+    echo "{$prefixe} ✓ {$produit}\n";
+}
+
+if ($supprimees > 0) {
+    echo "{$prefixe} {$supprimees} sauvegarde(s) hors rétention supprimée(s)\n";
+}
+
+foreach ($erreurs as $erreur) {
+    fwrite(STDERR, "{$prefixe} ✗ {$erreur}\n");
+}
+
+if ($erreurs !== []) {
+    exit(1);
+}
+
+if ($produits === []) {
+    fwrite(STDERR, "{$prefixe} ✗ aucune sauvegarde produite.\n");
+    exit(1);
+}
+
+exit(0);
+
+function formaterTaille(int $octets): string
+{
+    $unites = ['o', 'Ko', 'Mo', 'Go'];
+    $rang = 0;
+
+    while ($octets >= 1024 && $rang < count($unites) - 1) {
+        $octets = (int) round($octets / 1024);
+        ++$rang;
+    }
+
+    return $octets . ' ' . $unites[$rang];
+}

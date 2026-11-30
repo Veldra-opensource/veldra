@@ -1,0 +1,290 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AtlasTorrent\Repositories;
+
+use AtlasTorrent\Core\Database\Repository;
+
+/**
+ * Écritures liées à la publication d'un torrent.
+ *
+ * Séparées de TorrentRepository, qui sert la consultation : la file de
+ * validation et la création lisent des torrents *non actifs*, invisibles pour
+ * tout le reste du site. Les mêler exposerait ces lignes par inadvertance.
+ */
+final class TorrentPublishRepository extends Repository
+{
+    protected string $table = 'torrents';
+
+    /**
+     * Retrouve une publication portant la même empreinte.
+     *
+     * La clé `uq_torrents_info_hash` rend un doublon impossible en écriture ;
+     * cette lecture sert à refuser le dépôt avant d'arriver à la base, et à
+     * diriger le membre vers la fiche existante.
+     *
+     * @return array{id: int, title: string, status: string, uploader_id: ?int}|null
+     */
+    public function findDuplicate(string $infoHash): ?array
+    {
+        $row = $this->connection->selectOne(
+            'SELECT `id`, `title`, `status`, `uploader_id` FROM `torrents` WHERE `info_hash` = :hash LIMIT 1',
+            ['hash' => $infoHash],
+        );
+
+        if ($row === null) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $row['id'],
+            'title' => (string) $row['title'],
+            'status' => (string) $row['status'],
+            'uploader_id' => $row['uploader_id'] === null ? null : (int) $row['uploader_id'],
+        ];
+    }
+
+    public function isPending(int $torrentId): bool
+    {
+        return $this->connection->scalar(
+            'SELECT 1 FROM `torrents` WHERE `id` = :id AND `status` = \'pending\' LIMIT 1',
+            ['id' => $torrentId],
+        ) !== null;
+    }
+
+    /**
+     * Insère le torrent et la liste de ses fichiers.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function create(array $data): int
+    {
+        $this->connection->execute(
+            'INSERT INTO `torrents` (
+                `category_id`, `uploader_id`, `team_id`, `show_uploader`, `title`, `info_hash`,
+                `tmdb_id`, `imdb_id`, `tvdb_id`,
+                `description`, `description_rendered`, `nfo`, `nfo_source`,
+                `size_bytes`, `file_count`, `is_freeleech`, `freeleech_until`, `is_exclusive`,
+                `is_public`, `announce_urls`, `status`
+             ) VALUES (
+                :category_id, :uploader_id, :team_id, :show_uploader, :title, :info_hash,
+                :tmdb_id, :imdb_id, :tvdb_id,
+                :description, :description_rendered, :nfo, :nfo_source,
+                :size_bytes, :file_count, :is_freeleech, :freeleech_until, :is_exclusive,
+                :is_public, :announce_urls, :status
+             )',
+            [
+                'category_id' => $data['category_id'],
+                'uploader_id' => $data['uploader_id'],
+                'team_id' => $data['team_id'],
+                'show_uploader' => ($data['show_uploader'] ?? false) ? 1 : 0,
+                'title' => $data['title'],
+                'info_hash' => $data['info_hash'],
+                'tmdb_id' => $data['tmdb_id'] ?? null,
+                'imdb_id' => $data['imdb_id'] ?? null,
+                'tvdb_id' => $data['tvdb_id'] ?? null,
+                'description' => $data['description'],
+                'description_rendered' => $data['description_rendered'],
+                'nfo' => $data['nfo'] ?? null,
+                'nfo_source' => $data['nfo_source'] ?? null,
+                'size_bytes' => $data['size_bytes'],
+                'file_count' => $data['file_count'],
+                'is_freeleech' => $data['is_freeleech'] ? 1 : 0,
+                'freeleech_until' => $data['freeleech_until'] ?? null,
+                'is_exclusive' => $data['is_exclusive'] ? 1 : 0,
+                'is_public' => $data['is_public'] ? 1 : 0,
+                'announce_urls' => $data['announce_urls'] === [] ? null : json_encode($data['announce_urls']),
+                'status' => $data['status'],
+            ],
+        );
+
+        $torrentId = $this->connection->lastInsertId();
+
+        foreach (array_values($data['files']) as $position => $file) {
+            $this->connection->execute(
+                'INSERT INTO `torrent_files` (`torrent_id`, `path`, `size_bytes`, `position`)
+                 VALUES (:torrent_id, :path, :size_bytes, :position)',
+                [
+                    'torrent_id' => $torrentId,
+                    'path' => $file['path'],
+                    'size_bytes' => $file['size'],
+                    'position' => $position,
+                ],
+            );
+        }
+
+        return $torrentId;
+    }
+
+    /**
+     * Remplace la fiche technique d'une publication.
+     */
+    public function updateNfo(int $torrentId, string $nfo, string $source): void
+    {
+        $this->connection->execute(
+            'UPDATE `torrents` SET `nfo` = :nfo, `nfo_source` = :source WHERE `id` = :id',
+            ['nfo' => $nfo, 'source' => $source, 'id' => $torrentId],
+        );
+    }
+
+    /**
+     * Identifiants externes (TMDB, IMDb, TVDB) d'une publication.
+     */
+    public function updateExternalIds(int $torrentId, ?int $tmdbId, ?string $imdbId, ?int $tvdbId): void
+    {
+        $this->connection->execute(
+            'UPDATE `torrents` SET `tmdb_id` = :tmdb, `imdb_id` = :imdb, `tvdb_id` = :tvdb WHERE `id` = :id',
+            ['tmdb' => $tmdbId, 'imdb' => $imdbId, 'tvdb' => $tvdbId, 'id' => $torrentId],
+        );
+    }
+
+    /**
+     * Met à jour ce qui se corrige après publication.
+     *
+     * `info_hash`, taille et liste des fichiers en sont exclus : ils décrivent
+     * le contenu réel, que la correction d'une fiche ne change pas.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function updateDetails(int $torrentId, array $data): void
+    {
+        // L'échéance du freeleech ne se renouvelle pas à chaque correction :
+        // sans le COALESCE ci-dessous, il suffirait de réenregistrer sa fiche
+        // pour repousser indéfiniment la fin du freeleech.
+        $this->connection->execute(
+            'UPDATE `torrents` SET
+                `category_id` = :category_id,
+                `team_id` = :team_id,
+                `show_uploader` = :show_uploader,
+                `title` = :title,
+                `description` = :description,
+                `description_rendered` = :description_rendered,
+                `is_exclusive` = :is_exclusive,
+                `is_freeleech` = :is_freeleech,
+                `freeleech_until` = CASE
+                    WHEN :flag = 0 THEN NULL
+                    ELSE COALESCE(`freeleech_until`, :freeleech_until)
+                END
+             WHERE `id` = :id',
+            [
+                'category_id' => $data['category_id'],
+                'team_id' => $data['team_id'],
+                'show_uploader' => ($data['show_uploader'] ?? false) ? 1 : 0,
+                'title' => $data['title'],
+                'description' => $data['description'],
+                'description_rendered' => $data['description_rendered'],
+                'is_exclusive' => $data['is_exclusive'] ? 1 : 0,
+                'is_freeleech' => $data['is_freeleech'] ? 1 : 0,
+                'flag' => $data['is_freeleech'] ? 1 : 0,
+                'freeleech_until' => $data['freeleech_until'] ?? null,
+                'id' => $torrentId,
+            ],
+        );
+    }
+
+    public function setStatus(int $torrentId, string $status): void
+    {
+        $this->connection->execute(
+            'UPDATE `torrents` SET `status` = :status WHERE `id` = :id',
+            ['status' => $status, 'id' => $torrentId],
+        );
+    }
+
+    /**
+     * Désengage l'uploader d'un torrent conservé au catalogue.
+     *
+     * Le torrent reste actif : la ligne n'est plus attribuée à l'auteur, la
+     * modération prend la main sur la fiche.
+     */
+    public function retireUploader(int $torrentId): void
+    {
+        $this->connection->execute(
+            'UPDATE `torrents` SET `uploader_retired_at` = NOW() WHERE `id` = :id',
+            ['id' => $torrentId],
+        );
+    }
+
+    /**
+     * File d'attente de validation, du plus ancien au plus récent.
+     *
+     * L'ordre est volontaire : une publication qui attend depuis trois jours
+     * passe avant celle d'il y a une heure.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function pending(int $limit, int $offset): array
+    {
+        return $this->connection->select(
+            'SELECT t.`id`, t.`title`, t.`info_hash`, t.`size_bytes`, t.`file_count`,
+                    t.`is_exclusive`, t.`created_at`, t.`description_rendered`,
+                    t.`uploader_id`,
+                    c.`name` AS `category_name`,
+                    u.`username` AS `uploader_name`,
+                    tm.`name` AS `team_name`
+             FROM `torrents` t
+             JOIN `torrent_categories` c ON c.`id` = t.`category_id`
+             JOIN `users` u ON u.`id` = t.`uploader_id`
+             LEFT JOIN `teams` tm ON tm.`id` = t.`team_id`
+             WHERE t.`status` = \'pending\'
+             ORDER BY t.`created_at` ASC, t.`id` ASC
+             LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset)
+        );
+    }
+
+    public function countPending(): int
+    {
+        return (int) $this->connection->scalar(
+            'SELECT COUNT(*) FROM `torrents` WHERE `status` = \'pending\''
+        );
+    }
+
+    /**
+     * Publications d'un membre qui ne sont pas encore en ligne.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function ownUnpublished(int $userId): array
+    {
+        return $this->connection->select(
+            'SELECT t.`id`, t.`title`, t.`status`, t.`created_at`, c.`name` AS `category_name`
+             FROM `torrents` t
+             JOIN `torrent_categories` c ON c.`id` = t.`category_id`
+             WHERE t.`uploader_id` = :user_id AND t.`status` <> \'active\'
+             ORDER BY t.`created_at` DESC
+             LIMIT 20',
+            ['user_id' => $userId],
+        );
+    }
+
+    /**
+     * Torrents en ligne, dans la forme attendue par le tracker.
+     *
+     * Sert au rattrapage complet : le tracker n'apprend l'existence d'un
+     * torrent qu'à sa mise en ligne, il faut donc pouvoir tout lui redonner.
+     * Les publications en attente et retirées sont exclues — personne ne doit
+     * pouvoir les annoncer.
+     *
+     * @return list<array{id: int, info_hash: string, is_freeleech: bool, is_public: bool}>
+     */
+    public function onlineForTracker(): array
+    {
+        // Actifs **et en attente** : un torrent en attente doit être connu du
+        // tracker pour que son auteur puisse annoncer et prouver son seed —
+        // condition de validation. Le tracker ne le voit pas pour autant
+        // comme public : le hash n'est visible de personne.
+        $rows = $this->connection->select(
+            "SELECT `id`, `info_hash`, `is_freeleech`, `is_public`
+             FROM `torrents`
+             WHERE `status` IN ('active', 'pending')
+             ORDER BY `id`",
+        );
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'info_hash' => (string) $row['info_hash'],
+            'is_freeleech' => (bool) $row['is_freeleech'],
+            'is_public' => (bool) $row['is_public'],
+        ], $rows);
+    }
+}

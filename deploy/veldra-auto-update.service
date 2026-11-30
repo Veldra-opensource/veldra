@@ -1,0 +1,15 @@
+[Unit]
+Description=Mise à jour du site Veldra depuis Git
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Utilisateur propriétaire du code, membre du groupe www-data, sans sudo.
+User=deploy
+Group=www-data
+UMask=0027
+WorkingDirectory=/var/www/veldra
+ExecStart=/var/www/veldra/bin/auto-update
+NoNewPrivileges=true
+PrivateTmp=true

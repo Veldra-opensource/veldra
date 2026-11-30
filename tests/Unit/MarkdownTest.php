@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+use AtlasTorrent\Core\Text\Markdown;
+use AtlasTorrent\Core\Text\VideoEmbed;
+
+return static function (TestRunner $test): void {
+    $markdown = new Markdown(['membre']);
+
+    $test->suite('Markdown');
+
+    $test->assert('gras', str_contains($markdown->render('**gras**'), '<strong>gras</strong>'));
+    $test->assert('italique', str_contains($markdown->render('*italique*'), '<em>italique</em>'));
+    $test->assert('barré', str_contains($markdown->render('~~barré~~'), '<del class="markdown__del">barré</del>'));
+    $test->assert('HTML saisi échappé', !str_contains($markdown->render('<script>alert(1)</script>'), '<script>'));
+
+    $test->suite('Markdown — images');
+
+    $joined = $markdown->render(
+        "![photo](/uploads/forum/0123456789abcdef0123456789abcdef.webp)\n"
+        . "![externe](https://example.com/photo.jpg)\n"
+        . "![externe](javascript:alert(1))",
+    );
+    $test->assert('pièce du site rendue en <img>', str_contains($joined, '<img class="markdown__img"'));
+    $test->assert('pièce du site liée à l’URL du site', str_contains($joined, 'src="/uploads/forum/0123456789abcdef0123456789abcdef.webp"'));
+    $test->assert('image externe jamais chargée', !str_contains($joined, 'src="https://example.com'));
+    $test->assert('image externe devenue lien sûr', str_contains($joined, 'href="https://example.com/photo.jpg"'));
+    $test->assert('protocole javascript neutralisé', !str_contains($joined, 'javascript:'));
+
+    $test->suite('Markdown — taille d’affichage');
+
+    $sized = $markdown->render(
+        "![photo](/uploads/forum/0123456789abcdef0123456789abcdef.webp =640)\n"
+        . "![photo](/uploads/forum/0123456789abcdef0123456789abcdef.webp =640x480)\n"
+        . "![photo](/uploads/forum/0123456789abcdef0123456789abcdef.webp =9999)",
+    );
+    $test->assert('largeur seule', str_contains($sized, 'src="/uploads/forum/0123456789abcdef0123456789abcdef.webp" alt="photo" width="640"'));
+    $test->assert('largeur + hauteur', str_contains($sized, 'alt="photo" width="640" height="480"'));
+    $test->assert('taille plafonnée à MAX_DISPLAY_SIZE', str_contains($sized, 'width="2000"') && !str_contains($sized, 'width="9999"'));
+    $test->assert('taille appliquée sans style inline', !str_contains($sized, 'style='));
+    $test->assert('texte du site exempt de syntaxe taille', !str_contains($joined, '=640'));
+
+    $videoSized = $markdown->render("![video](https://vimeo.com/123) =640");
+    $test->same('taille ignorée pour une vidéo', 1, substr_count($videoSized, '<iframe'));
+
+    $test->suite('Markdown — vidéos');
+
+    $video = $markdown->render(
+        "![video](https://www.youtube.com/watch?v=dQw4w9WgXcQ)\n"
+        . "![video](https://youtu.be/dQw4w9WgXcQ)\n"
+        . "![video](https://vimeo.com/123456789)\n"
+        . "![video](https://www.dailymotion.com/video/x8abcdef)",
+    );
+    $test->assert('YouTube intégré', str_contains($video, 'src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"'));
+    $test->same('les quatre vidéos sont intégrées', 4, substr_count($video, '<iframe'));
+    $test->assert('Vimeo intégré', str_contains($video, 'src="https://player.vimeo.com/video/123456789"'));
+    $test->assert('Dailymotion intégré', str_contains($video, 'src="https://www.dailymotion.com/embed/video/x8abcdef"'));
+
+    $unknown = $markdown->render("![video](https://video.example.net/123)");
+    $test->assert('plateforme inconnue : jamais d’iframe', !str_contains($unknown, '<iframe'));
+    $test->assert('plateforme inconnue : lien sûr', str_contains($unknown, 'href="https://video.example.net/123"'));
+
+    $trick = $markdown->render("![video](javascript:alert(1))");
+    $test->assert('vidéo javascript: neutralisée', !str_contains($trick, 'javascript:'));
+
+    $test->suite('VideoEmbed');
+
+    $test->same('URL YouTube canonique', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', VideoEmbed::embedUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ'));
+    $test->same('URL YouTube courte', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', VideoEmbed::embedUrl('https://youtu.be/dQw4w9WgXcQ'));
+    $test->same('URL Vimeo', 'https://player.vimeo.com/video/123', VideoEmbed::embedUrl('https://vimeo.com/123'));
+    $test->same('URL Dailymotion', 'https://www.dailymotion.com/embed/video/x8abcdef', VideoEmbed::embedUrl('https://www.dailymotion.com/video/x8abcdef'));
+    $test->same('domaine inconnu refusé', null, VideoEmbed::embedUrl('https://example.com/video/123'));
+    $test->same('protocole maison refusé', null, VideoEmbed::embedUrl('javascript:alert(1)'));
+};

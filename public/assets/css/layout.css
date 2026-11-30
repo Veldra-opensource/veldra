@@ -1,0 +1,527 @@
+/**
+ * Ossature de l'espace connecté.
+ *
+ * Trois zones fixes : barre latérale de navigation, barre supérieure
+ * (recherche, notifications, compte), et la zone de contenu qui défile seule.
+ * Seul le contenu bouge — la navigation reste toujours accessible.
+ */
+
+.shell {
+    /* Au-dessus du décor d'arrière-plan (dragon), sous le voile et les
+       fenêtres modales. */
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: var(--sidebar-width) 1fr;
+    min-height: 100vh;
+    transition: grid-template-columns var(--duration-base) var(--easing);
+}
+
+/* Barre latérale rétractée : la colonne suit la largeur réduite. L'attribut
+   est porté par <html> : le script du <head> le pose avant le premier rendu,
+   ce qui évite le clignotement entre l'état étendu et l'état mémorisé. */
+html[data-sidebar-collapsed] .shell {
+    grid-template-columns: var(--sidebar-collapsed-width) 1fr;
+}
+
+/* Pages atteignables sans compte : il n'y a pas de barre latérale à loger. */
+.shell--bare {
+    grid-template-columns: 1fr;
+}
+
+/* --- Barre latérale ------------------------------------------------------- */
+
+.sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    height: 100vh;
+    padding: var(--space-4) var(--space-3);
+    border-inline-end: 1px solid var(--color-border);
+    background-color: var(--color-surface);
+    transition: width var(--duration-base) var(--easing);
+}
+
+/* La pastille se cale à gauche, le nom se centre sur toute la largeur de la
+   colonne. Un simple `justify-content: center` centrerait le couple pastille +
+   nom, ce qui décale le mot vers la droite de la moitié de la pastille : c'est
+   ce léger désaxement qui se remarque. La pastille sort donc du flux, et le nom
+   se centre comme s'il était seul.
+   Le retrait vertical est plus court que l'horizontal — une enseigne se serre
+   contre le haut de la barre, elle ne flotte pas au milieu d'un vide. */
+.sidebar__brand {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: var(--space-1) var(--space-2);
+    color: var(--color-text);
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.sidebar__name {
+    flex: 1;
+    /* Réserve symétrique de la largeur de la pastille : le nom reste centré et
+       ne peut jamais passer dessous, aussi long soit-il. */
+    padding: 0 2.5rem;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sidebar__mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    left: var(--space-2);
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    border-radius: var(--radius-md);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+
+/* Tête de barre : enseigne et bouton de rétraction côte à côte. */
+.sidebar__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.sidebar__head .sidebar__brand {
+    flex: 1;
+    min-width: 0;
+}
+
+.sidebar__collapse {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--easing),
+                color var(--duration-fast) var(--easing);
+}
+
+.sidebar__collapse:hover {
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+}
+
+/*
+ * La flèche montre ce que le clic va produire, pas l'état courant : barre
+ * ouverte, elle pointe vers l'intérieur (« je vais la rentrer ») ; barre
+ * rétractée, vers l'extérieur (« je vais la ressortir »). Le chevron du jeu
+ * d'icônes pointe à droite, d'où la rotation par défaut.
+ */
+.sidebar__collapse-icon {
+    width: 1rem;
+    height: 1rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transform: rotate(180deg);
+    transition: transform var(--duration-base) var(--easing);
+}
+
+/* --- Barre latérale rétractée ---------------------------------------------- */
+/* Un clic sur le chevron réduit la barre aux seules icônes : la navigation
+   reste accessible, et le bouton demeure visible pour la rouvrir. */
+
+html[data-sidebar-collapsed] .sidebar {
+    width: var(--sidebar-collapsed-width);
+}
+
+html[data-sidebar-collapsed] .sidebar .sidebar__brand,
+html[data-sidebar-collapsed] .sidebar .sidebar__section,
+html[data-sidebar-collapsed] .sidebar .sidebar__link-text,
+html[data-sidebar-collapsed] .sidebar .sidebar__badge {
+    display: none;
+}
+
+html[data-sidebar-collapsed] .sidebar .sidebar__head {
+    justify-content: center;
+}
+
+html[data-sidebar-collapsed] .sidebar .sidebar__link {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+html[data-sidebar-collapsed] .sidebar .sidebar__collapse-icon {
+    transform: none;
+}
+
+/* Quand la barre est rétractée, le survol d'une icône révèle le nom du menu
+   dans une bulle à droite de l'icône. La barre ouverte n'affiche jamais cette
+   bulle : le libellé est déjà visible à côté de l'icône. */
+.sidebar__tooltip {
+    --tooltip-bg: color-mix(in srgb, var(--color-surface-raised) 85%, white);
+    position: absolute;
+    inset-inline-start: calc(100% + var(--space-3));
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 60;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-md);
+    background-color: var(--tooltip-bg);
+    color: var(--color-text);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 80ms var(--easing), visibility 80ms var(--easing);
+}
+
+/* Flèche pointant vers l'icône. */
+.sidebar__tooltip::before {
+    content: "";
+    position: absolute;
+    inset-inline-end: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 5px solid transparent;
+    border-inline-end-color: var(--tooltip-bg);
+}
+
+/* La bulle sort de la navigation : le défilement vertical reste actif, mais
+   rien ne doit la rogner sur les côtés. */
+html[data-sidebar-collapsed] .sidebar__nav {
+    overflow: visible;
+}
+
+html[data-sidebar-collapsed] .sidebar__link:hover .sidebar__tooltip,
+html[data-sidebar-collapsed] .sidebar__link:focus-visible .sidebar__tooltip {
+    opacity: 1;
+    visibility: visible;
+}
+
+.sidebar__nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    overflow-y: auto;
+    /* Les bulles d'infobulle, invisibles quand la barre est ouverte, ne
+       doivent pas étendre la zone de défilement : pas de barre horizontale. */
+    overflow-x: hidden;
+}
+
+.sidebar__section {
+    padding: var(--space-4) var(--space-3) var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* Le premier intitulé se passe de son retrait haut : l'écart réglé sur la
+   barre le sépare déjà de l'enseigne, et les deux cumulés creusaient un vide
+   sous le nom du site. Les intitulés suivants gardent le leur, qui sépare
+   deux groupes de liens. */
+.sidebar__nav > .sidebar__section:first-child {
+    padding-top: 0;
+}
+
+.sidebar__link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color var(--duration-fast) var(--easing),
+                color var(--duration-fast) var(--easing);
+}
+
+.sidebar__link:hover {
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+}
+
+/* L'entrée active est marquée par la couleur ET par une barre : la couleur
+   seule ne suffit pas à distinguer l'état. */
+.sidebar__link[aria-current="page"] {
+    background-color: color-mix(in srgb, var(--color-primary) 14%, transparent);
+    color: var(--color-text);
+}
+
+.sidebar__link[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    top: 20%;
+    height: 60%;
+    width: 3px;
+    border-radius: var(--radius-full);
+    background: linear-gradient(var(--color-primary), var(--color-accent));
+}
+
+.sidebar__icon {
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.sidebar__badge {
+    margin-inline-start: auto;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-full);
+    background-color: var(--color-primary);
+    color: var(--color-text-inverse);
+    font-size: 0.6875rem;
+    font-weight: 700;
+}
+
+.sidebar__footer {
+    margin-block-start: auto;
+    padding: var(--space-3);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+/* --- Colonne principale --------------------------------------------------- */
+
+.shell__main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0; /* Autorise les enfants à rétrécir au lieu de déborder. */
+}
+
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    /* Trois colonnes : le groupe central reste centré, et les colonnes
+       latérales gardent la largeur de leur contenu. Quand la place manque,
+       c'est le centre qui rétrécit — il ne passe plus sous les actions. */
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 40rem) minmax(max-content, 1fr);
+    align-items: center;
+    gap: var(--space-4);
+    height: var(--navbar-height);
+    padding-inline: var(--space-6);
+    border-bottom: 1px solid var(--color-border);
+    background-color: color-mix(in srgb, var(--color-surface) 85%, transparent);
+    backdrop-filter: blur(16px) saturate(140%);
+}
+
+.topbar__toggle {
+    display: none;
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+/* Recherche globale, recherche du staff et raccourci de publication : un
+   groupe centré dans la barre supérieure. La largeur est plafonnée pour que
+   le groupe ne vienne jamais chevaucher les actions du compte, ancrées à
+   droite. */
+.topbar__center {
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    justify-content: center;
+    min-width: 0;
+}
+
+/* Sur écran large, le groupe peut s'élargir : la recherche globale retrouve
+   sa pleine largeur de confort. */
+@media (min-width: 80rem) {
+    .topbar {
+        grid-template-columns: minmax(max-content, 1fr) minmax(0, 54rem) minmax(max-content, 1fr);
+    }
+}
+
+/* Raccourci de publication : collé à la recherche plutôt qu'au bord droit, où
+   il se confondrait avec les icônes du compte. Discret par défaut — c'est un
+   accès rapide, pas l'action principale de chaque page. */
+.topbar__upload {
+    flex-shrink: 0;
+}
+
+/* Sur écran étroit, l'icône seule suffit : la barre de recherche a besoin de
+   toute la place restante. */
+@media (max-width: 48rem) {
+    .topbar__upload-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+/* Notifications et menu du compte ancrés au bord droit, dans leur colonne. */
+.topbar__actions {
+    grid-column: 3;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.page {
+    flex: 1;
+    width: 100%;
+    max-width: var(--container-width);
+    margin-inline: auto;
+    padding: var(--space-6);
+}
+
+.page__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+}
+
+.page__title {
+    font-size: 1.5rem;
+}
+
+.page__subtitle {
+    margin-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+}
+
+/* --- Adaptation aux écrans étroits ---------------------------------------- */
+
+@media (max-width: 64rem) {
+    .shell {
+        grid-template-columns: 1fr;
+    }
+
+    /*
+     * La barre latérale devient un panneau superposé : sur un écran étroit,
+     * la réduire à des icônes coûterait la lisibilité sans gagner de place
+     * utile.
+     */
+    .sidebar {
+        position: fixed;
+        inset-block: 0;
+        inset-inline-start: 0;
+        z-index: 100;
+        width: var(--sidebar-width);
+        transform: translateX(-100%);
+        box-shadow: var(--shadow-md);
+    }
+
+    .sidebar[data-open="true"] {
+        transform: translateX(0);
+    }
+
+    /* La rétraction est un confort d'écran large : sur mobile, le panneau
+       superposé garde toujours sa pleine largeur, et le chevron n'a pas lieu
+       d'être puisque le voile et la croix referment déjà la barre. */
+    html[data-sidebar-collapsed] .sidebar {
+        width: var(--sidebar-width);
+    }
+
+    html[data-sidebar-collapsed] .sidebar .sidebar__brand,
+    html[data-sidebar-collapsed] .sidebar .sidebar__section,
+    html[data-sidebar-collapsed] .sidebar .sidebar__link-text,
+    html[data-sidebar-collapsed] .sidebar .sidebar__badge {
+        display: revert;
+    }
+
+    html[data-sidebar-collapsed] .sidebar .sidebar__head {
+        justify-content: flex-start;
+    }
+
+    html[data-sidebar-collapsed] .sidebar .sidebar__link {
+        justify-content: flex-start;
+        padding-inline: var(--space-3);
+    }
+
+    .sidebar__collapse {
+        display: none;
+    }
+
+    .topbar__toggle {
+        display: block;
+    }
+
+    /* Sur écran étroit, le centrage n'a pas lieu d'être : bouton du menu à
+       gauche, recherche sur toute la place restante, actions à droite. */
+    .topbar {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: var(--space-3);
+    }
+
+    .topbar__toggle {
+        grid-column: 1;
+    }
+
+    .page {
+        padding: var(--space-4);
+    }
+}
+
+/* Voile qui ferme le panneau au clic, et signale que le contenu est en retrait. */
+.scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background-color: var(--color-overlay);
+    animation: fade-in var(--duration-base) var(--easing);
+}
+
+.scrim[hidden] {
+    display: none;
+}
+
+
+/* --- Raccourci de bas de barre ---------------------------------------------- */
+/* Séparé de la navigation par un trait : ce n'est pas une rubrique du site
+ * mais un raccourci vers une tranche du catalogue. */
+
+.sidebar__extra {
+    margin-top: auto;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+}
+
+.sidebar__link--extra {
+    color: var(--color-text-muted);
+}
+
+.sidebar__link--extra:hover {
+    color: var(--color-text);
+}

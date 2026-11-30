@@ -1,0 +1,138 @@
+/**
+ * Point d'entrée des styles.
+ *
+ * Ordre volontaire : tokens → fondations → ossature → composants → pages.
+ * Une règle de page peut ainsi affiner un composant, jamais l'inverse.
+ */
+
+@import url("variables.css");
+@import url("base.css");
+@import url("animations.css");
+@import url("layout.css");
+@import url("components.css");
+@import url("dashboard.css");
+@import url("torrent.css");
+/* Après torrent.css : l'accueil réutilise ses cartes et peut les affiner. */
+@import url("home.css");
+@import url("settings.css");
+@import url("forum.css");
+@import url("messages.css");
+@import url("auth.css");
+@import url("community.css");
+@import url("profile.css");
+@import url("staff.css");
+@import url("search.css");
+/* games.css est chargé par la page des mini-jeux (section « styles ») avec son
+   propre cache-buster : l'import ici ferait garder l'ancienne version en cache
+   par le navigateur quand le fichier change. */
+@import url("wiki.css");
+/* Décor partagé par la 404 et les pages d'authentification. */
+@import url("dragon.css");
+/* Les pages d'erreur ont leur propre décor (404 animée). */
+@import url("errors.css");
+@import url("donation.css");
+@import url("chat.css");
+@import url("tracker-status.css");
+
+
+/* --- Panneau d'apparence ---------------------------------------------------- */
+/* Le menu de thème pilote tout l'affichage depuis la page qu'on regarde : il
+ * lui faut la place d'un panneau, pas d'un menu contextuel.
+ *
+ * Deux colonnes, et aucune barre de défilement : faire défiler l'intérieur
+ * d'un menu qui se referme au moindre écart du curseur est une épreuve. Le
+ * panneau est donc dimensionné pour tenir entier. */
+
+/* Pas de `display` ici : il appartient à components.css, qui garde le panneau
+   fermé et ne l'ouvre qu'au survol. Le déclarer une seconde fois dans ce
+   fichier, chargé après tous les imports, l'emportait sur cette règle — le
+   panneau de thème restait donc ouvert en permanence dès que le menu du compte
+   s'affichait. Ne sont réglées ici que les dimensions du panneau ouvert. */
+.theme-submenu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: var(--space-1) var(--space-4);
+    width: min(30rem, 92vw);
+    padding: var(--space-4);
+}
+
+/* Chaque section est un bloc : la grille en place deux par ligne, quel que
+ * soit le nombre de contrôles qu'elles contiennent. */
+.theme-submenu__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.theme-submenu__heading {
+    margin: 0 0 var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* Séparateur animé entre les groupes du sous-menu thème : un fin trait
+   qui pulse très subtilement entre les couleurs du site. */
+.theme-submenu__divider {
+    grid-column: 1 / -1;
+    height: 1px;
+    margin: var(--space-1) 0;
+    border: none;
+    border-radius: 1px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        var(--color-primary),
+        var(--color-accent, var(--color-primary)),
+        transparent
+    );
+    background-size: 200% 100%;
+    animation: divider-shimmer 4s ease-in-out infinite;
+    opacity: 0.45;
+}
+
+@keyframes divider-shimmer {
+    0%, 100% { background-position: 0% 50%; opacity: 0.35; }
+    50% { background-position: 100% 50%; opacity: 0.55; }
+}
+
+[data-reduce-motion] .theme-submenu__divider {
+    animation: none;
+    opacity: 0.45;
+}
+
+/* Le bouton de réinitialisation reprend toute la largeur, sous les colonnes. */
+.theme-submenu__reset {
+    grid-column: 1 / -1;
+    margin-top: var(--space-2);
+}
+
+/* Les groupes de choix occupent toute la largeur : trois options serrées dans
+ * un coin se cliquent mal, surtout au doigt. */
+.theme-submenu__mode {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: var(--space-1);
+}
+
+.theme-submenu__switch {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-1);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    font-size: 0.875rem;
+}
+
+.theme-submenu__switch:hover {
+    background-color: var(--color-surface-raised);
+}
+
+.theme-submenu__switch input {
+    flex-shrink: 0;
+}

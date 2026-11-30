@@ -1,0 +1,203 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * File de validation des publications en attente.
+ *
+ * @var AtlasTorrent\Core\View\View $view
+ * @var array<int, array<string, mixed>> $items
+ * @var int $page
+ * @var int $pages
+ * @var int $total
+ * @var array<int, array<string, mixed>> $recent
+ * @var array<int, string> $seeds Statut de seed de l'auteur : seed, no_seed ou unknown.
+ * @var string $csrfToken
+ */
+
+$view->extend('layouts.app');
+$view->start('content');
+
+// Preuve de seed : « soit tu seed, soit on valide pas ». Le badge rend la
+// file lisible d'un coup d'œil ; le geste de validation est de toute façon
+// refusé par le service sans preuve.
+$SEED_LABELS = [
+    'seed' => ['En seed', 'badge--success'],
+    'no_seed' => ['Pas encore en seed', 'badge--danger'],
+    'unknown' => ['Seed non vérifiable (tracker muet)', 'badge--neutral'],
+];
+?>
+<header class="page__header">
+    <div>
+        <h1 class="page__title">Torrents en attente</h1>
+        <p class="page__subtitle">
+            <?= $total === 0
+                ? 'Rien à relire pour le moment.'
+                : e($total) . ' publication' . ($total > 1 ? 's' : '') . ' à relire, la plus ancienne en premier.' ?>
+        </p>
+    </div>
+</header>
+
+<?php if ($items === []) : ?>
+    <?= $view->include('components.empty', [
+        'icon' => 'inbox',
+        'title' => 'La file est vide',
+        'text' => 'Toutes les publications ont été traitées.',
+    ]) ?>
+<?php else : ?>
+    <form id="queue-bulk" method="post" action="/moderation/torrents/valider-masse" class="queue__bulk">
+        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+        <div class="queue__bulk-bar">
+            <label class="queue__select-all">
+                <input type="checkbox" id="select-all" aria-label="Tout sélectionner">
+                <span>Tout sélectionner</span>
+            </label>
+            <span class="queue__bulk-count" id="bulk-count">0 sélectionné(s)</span>
+            <div class="queue__bulk-actions">
+                <button class="button button--primary button--small" type="submit"
+                        id="bulk-approve-btn" disabled>
+                    Approuver la sélection
+                </button>
+                <button class="button button--danger button--small" type="button"
+                        id="bulk-reject-btn" disabled
+                        data-confirm="Refuser tous les torrents sélectionnés ?">
+                    Refuser la sélection
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <div class="queue">
+        <?php foreach ($items as $item) : ?>
+            <article class="card queue__item">
+                <header class="queue__head">
+                    <div class="queue__head-left">
+                        <input type="checkbox" class="queue__checkbox" name="torrent_ids[]"
+                               value="<?= e($item['id']) ?>" form="queue-bulk"
+                               aria-label="Sélectionner <?= e($item['title']) ?>">
+                        <div>
+                            <h2 class="queue__title"><?= e($item['title']) ?></h2>
+                            <p class="queue__meta">
+                                <?= e($item['category_name']) ?>
+                                · <?= e(format_bytes((int) $item['size_bytes'])) ?>
+                                · <?= e($item['file_count']) ?> fichier<?= (int) $item['file_count'] > 1 ? 's' : '' ?>
+                                · par <?= e(
+                                    ($item['uploader_retired_at'] ?? null) !== null
+                                        ? 'Uploader retiré'
+                                        : $item['uploader_name'],
+                                    ) ?>
+                                <?php if ($item['team_name'] !== null) : ?>
+                                    pour <?= e($item['team_name']) ?>
+                                <?php endif; ?>
+                                · <?= e(relative_time((string) $item['created_at'])) ?>
+                            </p>
+                        </div>
+                    </div>
+
+                    <?php if ((int) $item['is_exclusive'] === 1) : ?>
+                        <span class="torrent__exclusive">Exclu revendiquée</span>
+                    <?php endif; ?>
+
+                    <?php
+                    $seedStatus = $seeds[(int) $item['id']] ?? 'unknown';
+                    $seed = $SEED_LABELS[$seedStatus] ?? $SEED_LABELS['unknown'];
+                    ?>
+                    <span class="badge <?= e($seed[1]) ?>" title="Preuve de seed exigée avant validation">
+                        <?= e($seed[0]) ?>
+                    </span>
+                </header>
+
+                <details class="queue__details">
+                    <summary class="queue__summary">Lire la description</summary>
+                    <div class="markdown"><?= $item['description_rendered'] ?></div>
+                </details>
+
+                <p class="queue__hash"><code><?= e($item['info_hash']) ?></code></p>
+
+                <div class="queue__actions">
+                    <form method="post" action="/moderation/torrents/<?= e($item['id']) ?>/valider">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <?php if ($seedStatus === 'seed') : ?>
+                            <button class="button button--primary button--small" type="submit">Mettre en ligne</button>
+                        <?php else : ?>
+                            <button class="button button--small" type="submit" disabled
+                                    title="<?= $seedStatus === 'no_seed'
+                                        ? 'Aucun seed détecté pour l’auteur : il faut qu’il seede pour que la publication soit validée.'
+                                        : 'Le tracker ne répond pas : vérifier la synchronisation avant de valider.' ?>">
+                                Mettre en ligne
+                            </button>
+                        <?php endif; ?>
+                    </form>
+
+                    <form class="queue__reject" method="post"
+                          action="/moderation/torrents/<?= e($item['id']) ?>/refuser">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <?php // Le motif part avec le refus : sans lui, l'auteur
+                              // reçoit une décision qu'il ne peut pas corriger. ?>
+                        <label class="sr-only" for="motif-<?= e($item['id']) ?>">Motif du refus</label>
+                        <input class="field__input queue__reason" id="motif-<?= e($item['id']) ?>"
+                               type="text" name="reason" maxlength="190"
+                               placeholder="Motif transmis à l’auteur (facultatif)">
+                        <button class="button button--danger button--small" type="submit"
+                                data-confirm="Refuser cette publication ?">
+                            Refuser
+                        </button>
+                    </form>
+                </div>
+            </article>
+        <?php endforeach; ?>
+    </div>
+
+    <?= $view->include('components.pagination', [
+        'url' => '/moderation/torrents',
+        'query' => [],
+        'page' => $page,
+        'pages' => $pages,
+    ]) ?>
+<?php endif; ?>
+<?php if ($recent !== []) : ?>
+    <section class="card">
+        <h3 class="settings__section">Dernières décisions</h3>
+        <ul class="hub__recent">
+            <?php foreach ($recent as $entry) : ?>
+                <li class="hub__recent-item">
+                    <strong><?= $view->include('partials.moderation-action', ['action' => $entry['action']]) ?></strong>
+                    <span class="muted">
+                        <?= e($entry['staff_name'] ?? 'compte supprimé') ?>
+                        · <?= e(relative_time((string) $entry['created_at'])) ?>
+                    </span>
+                    <?php if ($entry['detail'] !== null && $entry['detail'] !== '') : ?>
+                        <span class="hub__recent-detail"><?= e($entry['detail']) ?></span>
+                    <?php endif; ?>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+
+        <p class="form-actions">
+            <a class="button button--small button--ghost" href="/moderation/journal">
+                Voir tout le journal
+            </a>
+        </p>
+    </section>
+<?php endif; ?>
+
+<form id="queue-bulk-reject" method="post" action="/moderation/torrents/refuser-masse" class="queue__bulk-reject-form" hidden>
+    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+    <input type="hidden" name="torrent_ids" id="bulk-reject-ids" value="">
+    <label class="field__label" for="bulk-reject-reason">Motif transmis aux auteurs</label>
+    <input class="field__input" type="text" id="bulk-reject-reason" name="reason" maxlength="190"
+           placeholder="Ex. : description insuffisante, catégorie incorrecte…">
+    <div class="form__actions">
+        <button class="button button--danger button--small" type="submit"
+                data-confirm="Confirmer le refus de la sélection ?">
+            Confirmer le refus
+        </button>
+        <button class="button button--ghost button--small" type="button" id="bulk-reject-cancel">
+            Annuler
+        </button>
+    </div>
+</form>
+<?php $view->stop(); ?>
+<?php $view->start('scripts'); ?>
+<script src="/assets/js/torrent-queue.js" defer></script>
+<?php $view->stop(); ?>

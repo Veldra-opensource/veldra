@@ -1,0 +1,382 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Génère CODEBASE.md à partir du code lui-même.
+ *
+ * Une documentation recopiée à la main vieillit dès le commit suivant, et
+ * personne ne s'en aperçoit. Celle-ci lit les docblocs des classes et la table
+ * de routage : elle décrit donc toujours le dépôt tel qu'il est.
+ *
+ * Usage : php bin/doc  (réécrit CODEBASE.md à la racine)
+ */
+
+$base = dirname(__DIR__);
+
+require $base . '/vendor/autoload.php';
+
+/**
+ * Première phrase utile du docbloc de tête d'un fichier PHP.
+ *
+ * On saute le docbloc de licence éventuel et les annotations : ce qu'on veut
+ * est la ligne qui dit à quoi sert la classe.
+ */
+function resume(string $chemin): string
+{
+    $source = (string) file_get_contents($chemin);
+
+    if (preg_match_all('#/\*\*(.*?)\*/#s', $source, $blocs) === 0) {
+        return '';
+    }
+
+    foreach ($blocs[1] as $bloc) {
+        $lignes = [];
+
+        foreach (explode("\n", $bloc) as $ligne) {
+            $ligne = trim(ltrim(trim($ligne), '*'));
+
+            if ($ligne === '') {
+                if ($lignes !== []) {
+                    break;
+                }
+
+                continue;
+            }
+
+            if (str_starts_with($ligne, '@')) {
+                break;
+            }
+
+            $lignes[] = $ligne;
+        }
+
+        $texte = trim(implode(' ', $lignes));
+
+        if ($texte !== '' && !str_starts_with($texte, 'Usage')) {
+            return $texte;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Fichiers PHP d'un dossier, triés, chemins relatifs à la racine.
+ *
+ * @return list<string>
+ */
+function fichiers(string $base, string $rel): array
+{
+    $racine = $base . '/' . $rel;
+
+    if (!is_dir($racine)) {
+        return [];
+    }
+
+    $trouves = [];
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($racine, FilesystemIterator::SKIP_DOTS));
+
+    foreach ($it as $f) {
+        if ($f->isFile() && $f->getExtension() === 'php') {
+            $trouves[] = str_replace($base . '/', '', $f->getPathname());
+        }
+    }
+
+    sort($trouves);
+
+    return $trouves;
+}
+
+/** Tableau Markdown d'un ensemble de fichiers, groupé par sous-dossier. */
+function section(string $base, string $rel, string $titre, string $intro): string
+{
+    $liste = fichiers($base, $rel);
+
+    if ($liste === []) {
+        return '';
+    }
+
+    $out = "\n## {$titre}\n\n{$intro}\n\n";
+    $groupes = [];
+
+    foreach ($liste as $chemin) {
+        $dossier = dirname($chemin);
+        $groupes[$dossier][] = $chemin;
+    }
+
+    ksort($groupes);
+
+    foreach ($groupes as $dossier => $membres) {
+        if (count($groupes) > 1) {
+            $out .= "\n### `{$dossier}/`\n\n";
+        }
+
+        $out .= "| Fichier | Rôle |\n|---|---|\n";
+
+        foreach ($membres as $chemin) {
+            $nom = basename($chemin);
+            $role = resume($base . '/' . $chemin);
+            $role = $role === '' ? '—' : str_replace('|', '\\|', $role);
+            $out .= "| [`{$nom}`]({$chemin}) | {$role} |\n";
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Table de routage, lue depuis le routeur lui-même.
+ *
+ * Analyser `routes/*.php` à coups d'expressions régulières laissait filer les
+ * préfixes de groupe dès qu'un groupe se refermait. Charger le routeur donne
+ * les URLs telles qu'il les servira, sans interprétation.
+ */
+function routes(string $base): string
+{
+    $out = "\n## Les pages et leurs routes\n\n"
+        . "Lues depuis le routeur après chargement de `routes/web.php` et\n"
+        . "`routes/api.php` : ce sont les URLs réellement servies, préfixes de\n"
+        . "groupe compris.\n";
+
+    foreach (['web', 'api'] as $fichier) {
+        $chemin = $base . "/routes/{$fichier}.php";
+
+        if (!is_file($chemin)) {
+            continue;
+        }
+
+        $router = new \AtlasTorrent\Core\Routing\Router();
+        require $chemin;
+
+        $out .= "\n### `routes/{$fichier}.php`\n\n| Méthode | URL | Contrôleur | Nom |\n|---|---|---|---|\n";
+
+        foreach ($router->routes() as $route) {
+            $handler = $route->handler();
+
+            if (!is_array($handler) || count($handler) !== 2) {
+                continue;
+            }
+
+            [$classe, $action] = $handler;
+            $parts = explode('\\', (string) $classe);
+            $court = end($parts);
+
+            $methodes = array_values(array_diff($route->methods(), ['HEAD']));
+            $nom = $route->name() !== null ? '`' . $route->name() . '`' : '—';
+
+            $out .= '| `' . implode('`, `', $methodes) . '` | `' . $route->uri() . '` | `'
+                . $court . '::' . $action . '()` | ' . $nom . " |\n";
+        }
+    }
+
+    return $out;
+}
+
+/** Vues, groupées par dossier, avec le rôle tiré de leur docbloc. */
+function vues(string $base): string
+{
+    $out = "\n## Les vues\n\n"
+        . "Une vue affiche, elle ne décide de rien : ni SQL, ni logique métier.\n"
+        . "`layouts/` porte l'ossature, `partials/` les fragments partagés,\n"
+        . "`components/` les briques réutilisables.\n";
+
+    $groupes = [];
+
+    foreach (fichiers($base, 'views') as $chemin) {
+        $groupes[dirname($chemin)][] = $chemin;
+    }
+
+    ksort($groupes);
+
+    foreach ($groupes as $dossier => $membres) {
+        $out .= "\n### `{$dossier}/`\n\n| Vue | Rôle |\n|---|---|\n";
+
+        foreach ($membres as $chemin) {
+            $role = resume($base . '/' . $chemin);
+            $role = $role === '' ? '—' : str_replace('|', '\\|', $role);
+            $out .= '| [`' . basename($chemin) . "`]({$chemin}) | {$role} |\n";
+        }
+    }
+
+    return $out;
+}
+
+/** Ressources front, listées avec leur taille. */
+function assets(string $base): string
+{
+    $out = "\n## Ressources front\n\n"
+        . "Aucun CSS ni JavaScript en ligne dans les vues : tout vit ici.\n"
+        . "`main.css` importe les feuilles, `main.js` branche les modules.\n";
+
+    foreach (['css', 'js'] as $type) {
+        $dir = $base . '/public/assets/' . $type;
+
+        if (!is_dir($dir)) {
+            continue;
+        }
+
+        $out .= "\n### `public/assets/{$type}/`\n\n| Fichier | Lignes |\n|---|---|\n";
+        $liste = glob($dir . '/*.' . $type) ?: [];
+        sort($liste);
+
+        foreach ($liste as $f) {
+            $lignes = count(file($f) ?: []);
+            $out .= '| `' . basename($f) . "` | {$lignes} |\n";
+        }
+    }
+
+    return $out;
+}
+
+/** Migrations et seeders : la liste ordonnée suffit, leur nom les décrit. */
+function baseDeDonnees(string $base): string
+{
+    $out = "\n## Base de données\n\n";
+
+    foreach (['migrations' => 'Migrations', 'seeders' => 'Seeders'] as $dir => $titre) {
+        $liste = fichiers($base, 'database/' . $dir);
+
+        if ($liste === []) {
+            continue;
+        }
+
+        $out .= "\n### {$titre} (" . count($liste) . ")\n\n| Fichier | Objet |\n|---|---|\n";
+
+        foreach ($liste as $chemin) {
+            $role = resume($base . '/' . $chemin);
+            $role = $role === '' ? '—' : str_replace('|', '\\|', $role);
+            $out .= '| [`' . basename($chemin) . "`]({$chemin}) | {$role} |\n";
+        }
+    }
+
+    return $out;
+}
+
+$compte = static fn (string $rel): int => count(fichiers($base, $rel));
+
+$doc = <<<MD
+# CODEBASE.md — le code de Veldra, fichier par fichier
+
+> **Généré par `php bin/doc`.** Ne pas modifier à la main : les descriptions
+> proviennent des docblocs des classes et de la table de routage. Pour corriger
+> une ligne, corriger le docbloc du fichier concerné, puis régénérer.
+>
+> Ce document décrit le code **tel qu'il est**. Les règles de conception, elles,
+> vivent dans [ARCHITECTURE.md](ARCHITECTURE.md) et [CLAUDE.md](CLAUDE.md).
+
+Dernière génération : {DATE}
+
+---
+
+## Ce qu'est Veldra
+
+Un tracker BitTorrent privé, en PHP {PHPV}+ sans framework. Le Core est maison,
+sous `app/Core/`.
+
+Le projet est fait de **deux services indépendants**, qui ne partagent ni base
+ni processus :
+
+| Service | Dossier | Base | Rôle |
+|---|---|---|---|
+| **Veldra Web** | `app/`, `views/`, `public/` | `atlas_web` | Comptes, catalogue, forum, administration |
+| **Veldra Tracker** | `tracker/` | `atlas_tracker` | Annonces BitTorrent, pairs, passkeys |
+
+La communication se fait uniquement par API interne authentifiée, serveur à
+serveur. Le tracker doit rester debout même site arrêté.
+
+## Le volume
+
+| Couche | Fichiers |
+|---|---|
+| Contrôleurs | {C_CTRL} |
+| Services | {C_SRV} |
+| Repositories | {C_REPO} |
+| Core | {C_CORE} |
+| Middlewares | {C_MW} |
+| Tâches planifiées | {C_TASK} |
+| Vues | {C_VIEW} |
+| Migrations | {C_MIG} |
+| Tracker | {C_TRK} |
+| Tests | {C_TEST} |
+
+## Le chemin d'une requête
+
+```
+public/index.php
+  └─ bootstrap/app.php        conteneur, configuration, middlewares globaux
+       └─ Middlewares          robots, session, en-têtes, CSRF, auth, maintenance
+            └─ Router          routes/web.php ou routes/api.php
+                 └─ Contrôleur orchestre, ne contient ni SQL ni métier
+                      └─ Service    la logique métier
+                           └─ Repository   seul à parler SQL
+                      └─ View       affiche, ne décide de rien
+```
+
+Chaque couche ne connaît que la suivante. Un contrôleur qui ferait une requête
+SQL, ou une vue qui appellerait un service, sortirait de ce cadre.
+
+MD;
+
+$doc = strtr($doc, [
+    '{DATE}' => date('d/m/Y'),
+    '{PHPV}' => '8.3',
+    '{C_CTRL}' => (string) $compte('app/Controllers'),
+    '{C_SRV}' => (string) $compte('app/Services'),
+    '{C_REPO}' => (string) $compte('app/Repositories'),
+    '{C_CORE}' => (string) $compte('app/Core'),
+    '{C_MW}' => (string) $compte('app/Middleware'),
+    '{C_TASK}' => (string) $compte('app/Tasks'),
+    '{C_VIEW}' => (string) $compte('views'),
+    '{C_MIG}' => (string) $compte('database/migrations'),
+    '{C_TRK}' => (string) $compte('tracker/src'),
+    '{C_TEST}' => (string) $compte('tests'),
+]);
+
+$doc .= routes($base);
+
+$doc .= section($base, 'app/Core', 'Le Core',
+    "Le framework maison : routage, base de données, HTTP, session, sécurité,\n"
+    . 'vues, cache. Aucune dépendance externe.');
+
+$doc .= section($base, 'app/Middleware', 'Middlewares',
+    "Traversés dans l'ordre déclaré par `bootstrap/app.php`. Ils décident de\n"
+    . "laisser passer ou non, jamais de ce que la page affiche.");
+
+$doc .= section($base, 'app/Controllers', 'Contrôleurs',
+    "Ils orchestrent : lire la requête, appeler un service, rendre une vue.\n"
+    . 'Ni SQL ni logique métier.');
+
+$doc .= section($base, 'app/Services', 'Services',
+    'Toute la logique métier. Un service ne connaît ni la requête HTTP ni la vue.');
+
+$doc .= section($base, 'app/Repositories', 'Repositories',
+    "Seule couche autorisée à écrire du SQL. Requêtes préparées uniquement,\n"
+    . 'jamais de concaténation.');
+
+$doc .= section($base, 'app/Tasks', 'Tâches planifiées',
+    'Exécutées par `bin/cron`. Chacune déclare son nom et son intervalle.');
+
+$doc .= section($base, 'app/Models', 'Modèles',
+    'Représentation des données, sans comportement métier.');
+
+$doc .= vues($base);
+$doc .= section($base, 'config', 'Configuration',
+    "Aucune valeur en dur dans le code. Les secrets viennent de `.env`, jamais\n"
+    . 'du dépôt.');
+
+$doc .= baseDeDonnees($base);
+
+$doc .= section($base, 'tracker/src', 'Veldra Tracker',
+    "Service indépendant : sa base, son cycle de vie, aucun accès croisé avec\n"
+    . 'celle du site.');
+
+$doc .= section($base, 'tests', 'Tests',
+    'Lancés par `php tests/run.php`. Aucun framework : un runner maison.');
+
+$doc .= assets($base);
+
+file_put_contents($base . '/CODEBASE.md', $doc);
+
+echo 'CODEBASE.md généré : ' . number_format((float) round(strlen($doc) / 1024, 1), 1) . " Ko\n";

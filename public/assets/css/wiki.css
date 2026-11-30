@@ -1,0 +1,381 @@
+/*
+ * Wiki.
+ *
+ * La disposition (colonne de sommaire + contenu) est celle des réglages :
+ * `.settings`, `.settings-nav` et `.settings__card` sont réutilisés tels
+ * quels. Seuls les éléments propres à la documentation sont définis ici —
+ * blocs de code, sélecteur de résolveur, tableaux de référence.
+ */
+
+/* --- Listes et étapes ------------------------------------------------------ */
+
+.wiki-list,
+.wiki-steps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 0;
+    padding-left: var(--space-5);
+    color: var(--color-text);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+
+.wiki-list {
+    list-style: disc;
+}
+
+.wiki-steps {
+    list-style: decimal;
+}
+
+.wiki-list li::marker,
+.wiki-steps li::marker {
+    color: var(--color-primary);
+}
+
+.wiki-subsection {
+    margin-top: var(--space-5);
+    margin-bottom: var(--space-2);
+    color: var(--color-text);
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+/* --- Fiche de caractéristiques --------------------------------------------- */
+
+.wiki-facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 0;
+}
+
+.wiki-facts__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.wiki-facts__row:last-child {
+    border-bottom: none;
+}
+
+.wiki-facts dt {
+    flex: 0 0 12rem;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.wiki-facts dd {
+    flex: 1 1 16rem;
+    margin: 0;
+    min-width: 0;
+}
+
+.wiki-facts code,
+.wiki-revert code {
+    padding: 0.125rem 0.375rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface-raised);
+    color: var(--color-primary);
+    font-family: ui-monospace, "SFMono-Regular", "Menlo", "Consolas", monospace;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+/* La note d'un champ (ex. « À corriger : /api est proposé par défaut ») se
+   lit sous la valeur, en retrait, sans se confondre avec elle. */
+.wiki-facts__note {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+/* Le lien de téléchargement d'un fichier prêt à l'emploi (définition
+   Cardigann, script…) se détache du texte qui l'entoure. */
+.wiki-download {
+    display: inline-block;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-md);
+    background-color: var(--color-primary);
+    color: var(--color-on-solid);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.wiki-download:hover {
+    filter: brightness(1.08);
+}
+
+/* --- Sélecteur de résolveur ------------------------------------------------ */
+
+.wiki-picker {
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    margin-top: var(--space-4);
+}
+
+.wiki-picker__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: transparent;
+    color: var(--color-text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition:
+        border-color var(--duration-fast) var(--easing),
+        background-color var(--duration-fast) var(--easing);
+}
+
+.wiki-picker__item:hover {
+    border-color: var(--color-primary);
+}
+
+.wiki-picker__item--active {
+    border-color: var(--color-primary);
+    background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+
+.wiki-picker__name {
+    font-weight: 600;
+}
+
+.wiki-picker__tagline {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
+
+/* --- Recherche du sommaire -------------------------------------------------- */
+
+.wiki-nav {
+    position: sticky;
+    top: calc(var(--navbar-height) + var(--space-6));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+/* Le sommaire est déjà collant par son conteneur : le laisser l'être aussi
+   le décrocherait du champ de recherche au défilement. */
+.wiki-nav .settings-nav {
+    position: static;
+    top: auto;
+}
+
+.wiki-search {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.wiki-search__label {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.wiki-search__input {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.875rem;
+}
+
+.wiki-search__input:focus {
+    border-color: var(--color-primary);
+    outline: none;
+}
+
+/* `display: flex` sur le lien l'emporterait sur le `display: none` de
+   l'attribut hidden : le filtre ne masquerait alors plus rien. */
+.settings-nav__link[hidden] {
+    display: none;
+}
+
+/* Le bouton ferme la colonne du sommaire : un peu d'air l'en détache. */
+.wiki-nav__login {
+    margin-top: var(--space-1);
+    justify-content: center;
+}
+
+.wiki-search__empty {
+    margin: 0;
+    padding: 0 var(--space-3);
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+/* --- Panneau d'un résolveur ------------------------------------------------ */
+
+/*
+ * Le conteneur des réglages espace ses enfants directs. Ce panneau en est un
+ * seul, et les cartes qu'il regroupe se retrouvaient collées : il reprend donc
+ * le même rythme vertical pour son propre contenu.
+ */
+.wiki-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* `display: flex` l'emporterait sur le `display: none` de l'attribut hidden :
+   sans cette règle, tous les résolveurs s'afficheraient en même temps. */
+.wiki-panel[hidden] {
+    display: none;
+}
+
+/* --- Bloc de code ---------------------------------------------------------- */
+
+.wiki-code {
+    margin-top: var(--space-4);
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-raised);
+}
+
+.wiki-code__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.wiki-code__lang {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.wiki-code__copy {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+    transition:
+        border-color var(--duration-fast) var(--easing),
+        color var(--duration-fast) var(--easing);
+}
+
+.wiki-code__copy:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.wiki-code__copy--done {
+    border-color: var(--color-success);
+    color: var(--color-success);
+}
+
+.wiki-code__copy-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    stroke: currentcolor;
+    stroke-width: 2;
+    fill: none;
+}
+
+/* Le code déborde dans son propre conteneur : la page ne défile jamais
+   horizontalement, même avec une adresse IPv6 dans une longue commande. */
+.wiki-code__pre {
+    margin: 0;
+    padding: var(--space-4);
+    overflow-x: auto;
+    color: var(--color-text);
+    font-family: ui-monospace, "SFMono-Regular", "Menlo", "Consolas", monospace;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    tab-size: 4;
+}
+
+.wiki-revert {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+/* --- Tableaux de référence -------------------------------------------------- */
+
+.wiki-table-wrap {
+    margin-top: var(--space-3);
+    overflow-x: auto;
+}
+
+.wiki-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.wiki-table th,
+.wiki-table td {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    text-align: start;
+    vertical-align: top;
+}
+
+.wiki-table th {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.wiki-table tbody tr:last-child th,
+.wiki-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.wiki-table code {
+    color: var(--color-primary);
+    font-family: ui-monospace, "SFMono-Regular", "Menlo", "Consolas", monospace;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    .wiki-facts dt {
+        flex-basis: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wiki-picker__item,
+    .wiki-code__copy {
+        transition: none;
+    }
+}

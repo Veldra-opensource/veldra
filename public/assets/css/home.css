@@ -1,0 +1,228 @@
+/* Accueil — bandeau d'arrivée et vitrines du catalogue.
+   La grille des torrents et les cartes viennent de torrent.css : ce fichier ne
+   décrit que ce qui les encadre. */
+
+.hero {
+    position: relative;
+    margin-bottom: var(--space-6);
+    padding: var(--space-5) var(--space-6);
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+    isolation: isolate;
+}
+
+/* Halo décoratif. Séparé du fond pour pouvoir respirer sans animer la boîte
+   elle-même, et neutralisé quand le membre demande moins de mouvement. */
+.hero__glow {
+    position: absolute;
+    z-index: -1;
+    inset: -60% -10% auto -10%;
+    height: 220%;
+    background:
+        radial-gradient(38rem 20rem at 18% 0%, color-mix(in srgb, var(--color-primary) 22%, transparent), transparent 68%),
+        radial-gradient(30rem 18rem at 85% 15%, color-mix(in srgb, var(--color-accent, var(--color-primary)) 14%, transparent), transparent 70%);
+    animation: hero-drift 18s ease-in-out infinite alternate;
+}
+
+@keyframes hero-drift {
+    from { transform: translate3d(-1.5%, 0, 0) scale(1); }
+    to { transform: translate3d(1.5%, 2%, 0) scale(1.06); }
+}
+
+[data-reduce-motion] .hero__glow {
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero__glow {
+        animation: none;
+    }
+}
+
+.hero__content {
+    max-width: 40rem;
+}
+
+/* Accès aux actualités depuis le bandeau d'accueil : les annonces ont leur
+   propre page, l'accueil n'en garde qu'une porte, en haut à droite. Sur petit
+   écran le bouton rentre dans le flux pour ne jamais recouvrir le titre. */
+.hero__news {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+    z-index: 1;
+}
+
+.hero__eyebrow {
+    margin-bottom: var(--space-1);
+    color: var(--color-primary);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.hero__title {
+    font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.625rem);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+}
+
+.hero__accent {
+    background: linear-gradient(
+        100deg,
+        var(--color-primary),
+        color-mix(in srgb, var(--color-primary) 45%, var(--color-text))
+    );
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+}
+
+.hero__text {
+    max-width: 34rem;
+    margin-top: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+}
+
+.hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+}
+
+.showcase {
+    margin-bottom: var(--space-8);
+}
+
+.showcase__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+}
+
+/* Conteneur du lien « Toutes les exclusivités » et du sélecteur de vue. */
+.showcase__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.showcase__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: 1.125rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+}
+
+.showcase__icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.showcase__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.showcase__link:hover,
+.showcase__link:focus-visible {
+    color: var(--color-primary);
+}
+
+/* La flèche avance au survol : le lien annonce qu'il mène plus loin. */
+.showcase__link-arrow {
+    transition: transform var(--duration-fast) var(--easing);
+}
+
+.showcase__link:hover .showcase__link-arrow {
+    transform: translateX(0.2rem);
+}
+
+.showcase__intro {
+    margin: var(--space-2) 0 var(--space-4);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.showcase__empty {
+    padding: var(--space-6);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-lg);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    text-align: center;
+}
+
+/* Les exclusivités sont la raison d'être d'un tracker privé : leur bandeau
+   porte la couleur d'accent, sans que les cartes changent d'aspect. */
+.showcase--exclusive .showcase__title {
+    color: var(--color-primary);
+}
+
+.showcase--exclusive .showcase__head {
+    border-bottom-color: color-mix(in srgb, var(--color-primary) 35%, var(--color-border));
+}
+
+/* Sélecteur de vue compact pour les vitrines de l'accueil : plus petit que
+   celui de la page catalogue, aligné sur la ligne du titre. */
+.viewswitch--compact {
+    padding: 0.15rem;
+}
+
+.viewswitch--compact .viewswitch__button {
+    padding: var(--space-1) var(--space-2);
+}
+
+.viewswitch--compact .viewswitch__icon {
+    width: 0.9375rem;
+    height: 0.9375rem;
+}
+
+/* Pastille portée par la carte d'un torrent exclusif, où qu'elle s'affiche. */
+.torrent__exclusive {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+    border-radius: var(--radius-full);
+    color: var(--color-primary);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+@media (max-width: 40rem) {
+    .hero {
+        padding: var(--space-4);
+    }
+
+    .hero__news {
+        position: static;
+        margin-bottom: var(--space-3);
+    }
+}

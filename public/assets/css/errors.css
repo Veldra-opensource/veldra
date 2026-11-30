@@ -1,0 +1,184 @@
+/**
+ * Pages d'erreur.
+ *
+ * La 404 a son propre décor : un grand code animé (effet de signal perdu,
+ * « glitch »), un essaim de particules dessiné en canvas (error-404.js) et
+ * un message qui reste dans l'univers du tracker. Le tout repose sur les
+ * tokens : aucune couleur en dur, et la préférence de mouvement réduit est
+ * respectée ([data-reduce-motion], prefers-reduced-motion).
+ */
+
+/* --- Décor commun ----------------------------------------------------------- */
+
+.notfound {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: min(720px, calc(100vh - var(--navbar-height) - var(--space-12)));
+    padding-block: var(--space-12);
+    overflow: hidden;
+    text-align: center;
+}
+
+/* L'essaim de particules occupe tout le décor, derrière le contenu. */
+.notfound__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    opacity: 0.7;
+}
+
+.notfound__content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-6);
+    animation: fade-rise 600ms var(--easing) both;
+}
+
+/* --- Le code d'erreur ------------------------------------------------------- */
+
+.notfound__code {
+    position: relative;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: clamp(6rem, 22vw, 12rem);
+    font-weight: 900;
+    line-height: 0.95;
+    letter-spacing: 0.03em;
+    color: var(--color-text);
+    text-shadow:
+        0 0 60px color-mix(in srgb, var(--color-primary) 40%, transparent),
+        0 0 120px color-mix(in srgb, var(--color-accent) 25%, transparent);
+    animation: notfound-breathe 4s ease-in-out infinite;
+}
+
+/* Deux couches fantômes décrochées : le signal est brouillé, comme un torrent
+ * dont les morceaux ne s'assemblent plus. Les couleurs viennent du thème. */
+.notfound__code::before,
+.notfound__code::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.notfound__code::before {
+    color: var(--color-accent);
+    transform: translate(-0.045em, 0.02em);
+    clip-path: inset(0 0 55% 0);
+    opacity: 0.8;
+    animation: notfound-glitch-a 2.4s steps(2, jump-none) infinite;
+}
+
+.notfound__code::after {
+    color: var(--color-primary);
+    transform: translate(0.045em, -0.02em);
+    clip-path: inset(55% 0 0 0);
+    opacity: 0.8;
+    animation: notfound-glitch-b 3.1s steps(2, jump-none) infinite;
+}
+
+/* --- Messages --------------------------------------------------------------- */
+
+.notfound__title {
+    margin: var(--space-2) 0 0;
+    font-size: clamp(1.25rem, 3vw, 1.75rem);
+    font-weight: 700;
+}
+
+.notfound__hint {
+    max-width: 34rem;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+
+/* La « recherche de seeders » : un clin d'œil au métier du site, avec des
+ * points qui s'égrènent en boucle. */
+.notfound__search {
+    display: flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    margin-top: var(--space-2);
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.notfound__ellipsis {
+    font-style: normal;
+}
+
+/* Trois points qui s'égrènent en cascade, comme une recherche qui patiente. */
+.notfound__ellipsis i {
+    display: inline-block;
+    font-style: normal;
+    animation: notfound-dot 1.6s var(--easing) infinite;
+}
+
+.notfound__ellipsis i:nth-child(2) { animation-delay: 0.2s; }
+.notfound__ellipsis i:nth-child(3) { animation-delay: 0.4s; }
+
+.notfound__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+}
+
+/* Le dragon d'arrière-plan est décrit dans dragon.css : il est partagé avec
+ * les pages d'authentification. */
+
+/* --- Animations ------------------------------------------------------------- */
+
+@keyframes notfound-breathe {
+    0%, 100% {
+        text-shadow:
+            0 0 60px color-mix(in srgb, var(--color-primary) 40%, transparent),
+            0 0 120px color-mix(in srgb, var(--color-accent) 25%, transparent);
+    }
+
+    50% {
+        text-shadow:
+            0 0 30px color-mix(in srgb, var(--color-primary) 55%, transparent),
+            0 0 90px color-mix(in srgb, var(--color-accent) 40%, transparent);
+    }
+}
+
+@keyframes notfound-glitch-a {
+    0%, 100% { clip-path: inset(0 0 55% 0); transform: translate(-0.045em, 0.02em); }
+    20%      { clip-path: inset(30% 0 20% 0); transform: translate(0.035em, -0.015em); }
+    40%      { clip-path: inset(10% 0 60% 0); transform: translate(-0.02em, 0.01em); }
+    60%      { clip-path: inset(45% 0 5% 0);  transform: translate(0.025em, 0.02em); }
+    80%      { clip-path: inset(5% 0 70% 0);  transform: translate(-0.035em, -0.01em); }
+}
+
+@keyframes notfound-glitch-b {
+    0%, 100% { clip-path: inset(55% 0 0 0);  transform: translate(0.045em, -0.02em); }
+    25%      { clip-path: inset(65% 0 15% 0); transform: translate(-0.03em, 0.015em); }
+    50%      { clip-path: inset(40% 0 40% 0); transform: translate(0.02em, -0.02em); }
+    75%      { clip-path: inset(75% 0 5% 0);  transform: translate(-0.02em, 0.01em); }
+}
+
+@keyframes notfound-dot {
+    0%, 100% {
+        opacity: 0.25;
+        transform: translateY(0);
+    }
+
+    50% {
+        opacity: 1;
+        transform: translateY(-0.15em);
+    }
+}

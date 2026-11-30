@@ -1,0 +1,40 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Accès d'environnement (mots de passe en clair) — jamais sur GitHub
+DEPLOYER.md
+*.local.md
+*.local.sql
+
+# Dépendances
+/vendor/
+/tracker/vendor/
+node_modules/
+
+# Stockage runtime (logs, sessions, cache, uploads, backups)
+/storage/backups/*
+!/storage/backups/.gitkeep
+/storage/cache/*
+!/storage/cache/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/sessions/*
+!/storage/sessions/.gitkeep
+/storage/uploads/*/*
+!/storage/uploads/*/.gitkeep
+/storage/torrents/*
+!/storage/torrents/.gitkeep
+
+/tracker/storage/logs/*
+!/tracker/storage/logs/.gitkeep
+
+/var/log/*
+!/var/log/.gitkeep
+
+# OS / éditeurs
+.DS_Store
+.idea/
+.vscode/
+*.swp

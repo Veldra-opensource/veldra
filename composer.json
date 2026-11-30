@@ -1,0 +1,41 @@
+{
+    "name": "veldra/web",
+    "description": "AtlasTorrent — tracker BitTorrent privé nouvelle génération (application web)",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.3",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-sodium": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "AtlasTorrent\\": "app/"
+        },
+        "files": [
+            "app/Helpers/functions.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "AtlasTorrent\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "migrate": "php database/migrate.php",
+        "rebuild:counters": "php database/rebuild-counters.php",
+        "sync:stats": "php bin/sync-stats",
+        "cron": "php bin/cron",
+        "serve": "php -S 127.0.0.1:8000 -t public",
+        "test": "php tests/run.php"
+    },
+    "config": {
+        "sort-packages": true,
+        "optimize-autoloader": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

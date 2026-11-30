@@ -1,0 +1,804 @@
+/**
+ * Réglages du compte.
+ *
+ * Navigation latérale et contenu en colonne : les sections sont nombreuses, une
+ * rangée d'onglets horizontale déborderait sur écran étroit.
+ */
+
+.settings {
+    display: grid;
+    grid-template-columns: 15rem 1fr;
+    gap: var(--space-6);
+    align-items: start;
+}
+
+/* --- Navigation des sections -------------------------------------------------- */
+
+.settings-nav {
+    position: sticky;
+    top: calc(var(--navbar-height) + var(--space-6));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+}
+
+.settings-nav__link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+    transition: background-color var(--duration-fast) var(--easing),
+                color var(--duration-fast) var(--easing);
+}
+
+.settings-nav__link:hover {
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+}
+
+/* L'onglet actif est marqué par la couleur ET par le fond : la couleur seule
+   ne suffirait pas à distinguer l'état. */
+.settings-nav__link--active {
+    background-color: color-mix(in srgb, var(--color-primary) 14%, transparent);
+    color: var(--color-text);
+    font-weight: 600;
+}
+
+.settings-nav__icon {
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* --- Contenu ------------------------------------------------------------------ */
+
+.settings__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.settings__head {
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.settings__title {
+    font-size: 1.25rem;
+}
+
+.settings__intro {
+    margin-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+}
+
+.settings__card {
+    gap: var(--space-4);
+}
+
+/* Rangée de cartes-liens (hub du catalogue) : chaque section ouvre son
+   écran. Les cartes restent des liens complets, sans bouton piégé. */
+.settings__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-4);
+}
+
+.settings__grid .settings__card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    text-decoration: none;
+    color: var(--color-text);
+}
+
+.settings__grid .settings__card .button {
+    align-self: flex-start;
+    margin-block-start: auto;
+}
+
+.settings__card--highlight {
+    border-color: color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+}
+
+.settings__section {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.settings__note {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+}
+
+.settings__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding-inline-start: var(--space-4);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+/* Rangée de gestion (catalogue) : le libellé, ses actions, sans tableau
+   rigide quand chaque ligne a une forme différente. */
+.settings__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+}
+
+.settings__row > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+}
+
+.settings__row .settings__facts,
+.settings__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* Formulaire en ligne : les champs courent à la suite, au lieu de s'empiler. */
+.form--inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-3);
+}
+
+/* --- Fiche d'identité ---------------------------------------------------------- */
+
+.settings__facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+}
+
+.settings__fact dt {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.settings__fact dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* --- Répartition de la réputation ---------------------------------------------- */
+
+.settings__breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.9375rem;
+}
+
+.settings__breakdown li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.settings__breakdown li:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.settings__breakdown-value {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.settings__breakdown-count {
+    color: var(--color-text-muted);
+    font-weight: 400;
+}
+
+/* --- Images du profil ----------------------------------------------------------- */
+
+.settings__media {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.settings__media-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.settings__media-actions form {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.settings__banner {
+    width: 100%;
+    max-height: 10rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    object-fit: cover;
+}
+
+/* --- Secret affiché une seule fois ---------------------------------------------- */
+
+.settings__secret code {
+    display: block;
+    padding: var(--space-3);
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    user-select: all;
+    word-break: break-all;
+}
+
+/* --- Bascules ------------------------------------------------------------------- */
+
+.settings__toggle {
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.settings__toggle:last-of-type {
+    border-bottom: none;
+}
+
+/* --- Adaptation ------------------------------------------------------------------ */
+
+@media (max-width: 60rem) {
+    .settings {
+        grid-template-columns: 1fr;
+    }
+
+    /* Les onglets passent en rangée défilante : empilés verticalement, ils
+       repousseraient le contenu hors de l'écran. */
+    .settings-nav {
+        position: static;
+        flex-direction: row;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+    }
+
+    .settings-nav__link {
+        white-space: nowrap;
+    }
+}
+
+/* --- Valeur sensible ------------------------------------------------------------ */
+
+.secret {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.secret__label {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.secret__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.secret__value {
+    flex: 1;
+    min-width: 12rem;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+}
+
+/* --- Jetons d'API ---------------------------------------------------------------- */
+
+.token-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.token-list__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+}
+
+.token-list__main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.token-list__meta {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.settings__subsection {
+    margin-top: var(--space-2);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.settings__inline-form {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+}
+
+/* --- Zone de fermeture du compte -------------------------------------------------- */
+
+/*
+ * Visuellement à part, en bas de page, et repliée : elle doit être trouvable
+ * sans jamais se retrouver à portée d'un clic distrait.
+ */
+.danger-zone {
+    margin-top: var(--space-6);
+    border-color: color-mix(in srgb, var(--color-danger) 40%, var(--color-border));
+    background:
+        radial-gradient(40rem 12rem at 0% 0%, color-mix(in srgb, var(--color-danger) 6%, transparent), transparent 70%),
+        var(--color-surface);
+}
+
+.danger-zone__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-danger);
+}
+
+.danger-zone__icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Les deux colonnes se lisent en vis-à-vis : ce qui part, ce qui reste. */
+.danger-zone__facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--space-5);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+}
+
+.danger-zone__label {
+    margin-bottom: var(--space-2);
+    color: var(--color-text);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* La précision qui suit une liste doit s'en détacher, sinon elle se lit comme
+   un dernier point de cette liste. */
+.danger-zone__facts .settings__list + .settings__note {
+    margin-top: var(--space-3);
+}
+
+.danger-zone__details > summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    list-style: none;
+    cursor: pointer;
+}
+
+.danger-zone__details > summary::-webkit-details-marker {
+    display: none;
+}
+
+.danger-zone__form {
+    max-width: 32rem;
+    margin-top: var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid color-mix(in srgb, var(--color-danger) 40%, var(--color-border));
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+    animation: fade-rise var(--duration-base) var(--easing);
+}
+
+
+/* --- Régénération d'une clé ------------------------------------------------- */
+/* Le mot de passe est demandé dans une fenêtre, au moment du geste : un champ
+ * posé à demeure dans la page finit par se remplir sans qu'on le lise. */
+
+.key-modal {
+    width: min(34rem, 94vw);
+    padding: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+}
+
+.key-modal::backdrop {
+    background-color: color-mix(in srgb, var(--color-background) 78%, transparent);
+    backdrop-filter: blur(3px);
+}
+
+.key-modal__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+
+.key-modal__title {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 650;
+}
+
+/* --- Dépôt d'avatar et de bannière ------------------------------------------
+
+   L'ancien montage empilait une vignette, une zone de dépôt étroite et un
+   bouton sur une même ligne : la zone se retrouvait comprimée entre les deux
+   et l'ensemble donnait l'impression d'un formulaire inachevé.
+
+   Ici, chaque bloc suit la même grille : l'aperçu à gauche, la zone de dépôt
+   qui prend tout ce qui reste, les boutons dessous. La zone est enfin assez
+   large pour qu'on ait envie d'y glisser quelque chose. */
+
+.media-form {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.media-form__actions {
+    display: flex;
+    grid-column: 2;
+    gap: var(--space-2);
+}
+
+/* La bannière est large par nature : son aperçu prend toute la ligne plutôt
+   que d'être réduit à une vignette illisible. */
+.media-form--wide {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.media-form--wide .media-form__actions {
+    grid-column: 1;
+}
+
+.media-form__preview {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.media-form__preview--avatar {
+    width: 5rem;
+    height: 5rem;
+    border-radius: var(--radius-lg);
+}
+
+.media-form__preview--banner {
+    width: 100%;
+    height: 8rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+}
+
+.media-form__preview--banner .settings__banner {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+}
+
+.media-form__empty {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+/* L'aperçu du fichier choisi recouvre l'ancienne image : on voit ce qu'on
+   s'apprête à envoyer avant de l'envoyer, ce que ce formulaire ne permettait
+   pas — il fallait valider pour découvrir le résultat. */
+.media-form__shot {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.media-drop {
+    display: grid;
+    place-items: center;
+    gap: var(--space-1);
+    min-height: 7rem;
+    padding: var(--space-4);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+    cursor: pointer;
+    text-align: center;
+    transition: border-color var(--duration-fast) var(--easing),
+                background-color var(--duration-fast) var(--easing);
+}
+
+.media-drop:hover,
+.media-drop--over {
+    border-color: var(--color-primary);
+    background-color: color-mix(in srgb, var(--color-primary) 8%, var(--color-background));
+}
+
+/* Le champ natif reste dans le document — il porte la valeur et le focus
+   clavier — mais son apparence appartient au système et ne se style pas. */
+.media-drop__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.media-drop:has(.media-drop__input:focus-visible) {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.media-drop__icon {
+    width: 1.75rem;
+    height: 1.75rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--color-text-muted);
+    transition: color var(--duration-fast) var(--easing);
+}
+
+.media-drop:hover .media-drop__icon,
+.media-drop--filled .media-drop__icon {
+    color: var(--color-primary);
+}
+
+.media-drop__title {
+    overflow: hidden;
+    max-width: 100%;
+    color: var(--color-text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.media-drop__hint {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+@media (max-width: 40rem) {
+    .media-form {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+    }
+
+    .media-form__actions {
+        grid-column: 1;
+    }
+}
+
+/* --- Notifications push ---------------------------------------------------- */
+
+.push-actions {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+/* --- Hit & Run : paliers et tableau ----------------------------------------- */
+
+.hnr-tiers {
+    margin-bottom: var(--space-5);
+}
+
+.hnr-tiers__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--space-5);
+}
+
+.hnr-tiers__title {
+    margin: 0 0 var(--space-2);
+    font-weight: 600;
+}
+
+.hnr-tiers__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding-left: var(--space-5);
+    font-size: 0.9375rem;
+}
+
+.hnr-tiers__levels {
+    padding-left: 0;
+    list-style: none;
+}
+
+.hnr-tiers__levels li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+}
+
+.hnr-tiers__current {
+    background-color: var(--color-surface-raised);
+}
+
+.hnr-tiers__note {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+/* Le tableau défile dans sa carte au lieu d'en sortir ; les noms de release,
+ * longs et sans espaces, se coupent. */
+.hnr-table {
+    max-width: 100%;
+}
+
+.hnr-table .table__link {
+    overflow-wrap: anywhere;
+}
+
+.hnr-table td:first-child {
+    min-width: 14rem;
+}
+
+.hnr-table__remaining {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--color-warning);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.hnr-table__remaining--done {
+    color: var(--color-success);
+}
+
+.hnr-table__remaining--late {
+    color: var(--color-danger);
+}
+
+/* Infobulle des niveaux de restriction : au survol comme au clavier. */
+.hnr-tip {
+    position: relative;
+    cursor: help;
+}
+
+.hnr-tip__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    margin-left: var(--space-1);
+    border-radius: 50%;
+    background-color: var(--color-surface-raised);
+    color: var(--color-text-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+}
+
+.hnr-tip__bubble {
+    position: absolute;
+    bottom: calc(100% + var(--space-2));
+    left: 0;
+    z-index: 30;
+    width: max-content;
+    max-width: min(20rem, 80vw);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-raised);
+    box-shadow: var(--shadow-md);
+    color: var(--color-text);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.45;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--duration-fast) var(--easing);
+    pointer-events: none;
+}
+
+.hnr-tip:hover .hnr-tip__bubble,
+.hnr-tip:focus-visible .hnr-tip__bubble,
+.hnr-tip:focus .hnr-tip__bubble {
+    opacity: 1;
+    visibility: visible;
+}
+
+.hnr-tiers__decay {
+    flex-basis: 100%;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.hnr-tiers__decay-note {
+    opacity: 0.8;
+}

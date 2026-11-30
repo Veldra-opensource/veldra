@@ -1,0 +1,85 @@
+/**
+ * Voyant d'état du tracker, dans la barre du haut.
+ *
+ * Discret (petite pastille teintée) mais explicite : l'état est écrit, la
+ * couleur ne fait que le confirmer.
+ */
+
+.tracker-status {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-2);
+    height: 1.75rem;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-md); /* Mêmes coins que la barre de recherche voisine. */
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: help;
+    transition: background-color var(--duration-fast) var(--easing),
+                color var(--duration-fast) var(--easing);
+}
+
+.tracker-status__dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background-color: currentcolor;
+}
+
+.tracker-status--online {
+    background-color: color-mix(in srgb, var(--color-success) 16%, transparent);
+    color: var(--color-success);
+}
+
+.tracker-status--offline {
+    background-color: color-mix(in srgb, var(--color-danger) 16%, transparent);
+    color: var(--color-danger);
+}
+
+.tracker-status--checking {
+    background-color: color-mix(in srgb, var(--color-text-muted) 14%, transparent);
+    color: var(--color-text-muted);
+}
+
+/* Le point clignote doucement tant que le tracker est injoignable : on le
+   remarque sans que ce soit agressif. */
+.tracker-status--offline .tracker-status__dot {
+    animation: tracker-status-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes tracker-status-pulse {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+/* Sur écran étroit, le point seul : la recherche garde la place. Le libellé
+   reste lu par les lecteurs d'écran. */
+@media (max-width: 48rem) {
+    .tracker-status {
+        padding: 0 var(--space-2);
+    }
+
+    .tracker-status__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tracker-status,
+    .tracker-status--offline .tracker-status__dot {
+        transition: none;
+        animation: none;
+    }
+}
+
+[data-reduce-motion] .tracker-status--offline .tracker-status__dot {
+    animation: none;
+}

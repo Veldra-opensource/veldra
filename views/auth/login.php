@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Formulaire de connexion.
+ *
+ * @var AtlasTorrent\Core\View\View $view
+ * @var string $csrfToken
+ */
+
+$view->extend('layouts.auth');
+$view->start('content');
+?>
+<section class="auth-card">
+    <h1 class="auth-card__title">Connexion</h1>
+    <p class="auth-card__subtitle">Trois éléments vous sont demandés : pseudo, mot de passe et code secret.</p>
+
+    <?php if ($previewUser ?? false) : ?>
+        <div class="auth-card__preview">
+            <p class="auth-card__preview-title">Compte de démonstration</p>
+            <dl class="auth-card__preview-creds">
+                <dt>Pseudo</dt><dd>Test</dd>
+                <dt>Mot de passe</dt><dd>12345678</dd>
+                <dt>Code secret</dt><dd>12345678</dd>
+            </dl>
+            <p class="auth-card__preview-note">Ce compte est en lecture seule.</p>
+        </div>
+    <?php endif; ?>
+
+    <form class="form" method="post" action="/connexion" autocomplete="off">
+        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+
+        <?= $view->include('components.field', [
+            'name' => 'username',
+            'label' => 'Pseudo',
+            'required' => true,
+            'autofocus' => true,
+            'attributes' => ['maxlength' => 32, 'autocomplete' => 'username'],
+        ]) ?>
+
+        <?= $view->include('components.field', [
+            'name' => 'password',
+            'label' => 'Mot de passe',
+            'type' => 'password',
+            'required' => true,
+            'attributes' => ['autocomplete' => 'current-password'],
+        ]) ?>
+
+        <?= $view->include('components.field', [
+            'name' => 'secret_code',
+            'label' => 'Code secret',
+            'type' => 'password',
+            'required' => true,
+            'hint' => 'Votre nombre secret, entre 0 et 100 000 000.',
+            'attributes' => ['inputmode' => 'numeric', 'maxlength' => 9, 'autocomplete' => 'off'],
+        ]) ?>
+
+        <button class="button button--primary button--block" type="submit">Se connecter</button>
+    </form>
+
+    <div class="auth-card__footer">
+        <p class="auth-card__recovery">
+            <a href="/compte-inaccessible">Mot de passe ou code secret oublié ?</a>
+        </p>
+
+        <?php // Le lien disparaît quand les inscriptions sont fermées : mener à
+              // une porte close est une impasse, pas une information. ?>
+        <?php if ($registrationOpen ?? true) : ?>
+            Pas encore de compte ? <a href="/inscription">Créer un compte</a>
+            <?php if ($inviteOnly ?? false) : ?>
+                <span class="auth-card__note">Une invitation est nécessaire.</span>
+            <?php endif; ?>
+        <?php else : ?>
+            Les inscriptions sont fermées pour le moment.
+        <?php endif; ?>
+    </div>
+</section>
+<?php $view->stop(); ?>

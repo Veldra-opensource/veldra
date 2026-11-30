@@ -1,0 +1,113 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Avance un import jusqu'à son terme, hors de toute requête HTTP.
+ *
+ * Lancé détaché par l'administration : un import de plusieurs dizaines
+ * d'éléments demande autant d'appels réseau lents, et bloquer la page pendant
+ * ce temps interdirait de naviguer ailleurs.
+ *
+ *   php bin/import-worker <identifiant du travail>
+ *
+ * Un verrou par travail empêche deux worker de traiter le même import : sans
+ * lui, deux clics sur « Traiter » lanceraient deux passes concurrentes.
+ */
+
+use AtlasTorrent\Core\Cache\CacheInterface;
+use AtlasTorrent\Core\Cache\FileCache;
+use AtlasTorrent\Core\Config;
+use AtlasTorrent\Core\Container;
+use AtlasTorrent\Core\Database\Connection;
+use AtlasTorrent\Core\Env;
+use AtlasTorrent\Core\Http\HttpClient;
+use AtlasTorrent\Core\Http\HttpClientInterface;
+use AtlasTorrent\Core\Log\Logger;
+use AtlasTorrent\Repositories\ImportJobRepository;
+use AtlasTorrent\Services\Import\ArchiveImportService;
+use AtlasTorrent\Services\Import\ImportLock;
+
+if (PHP_SAPI !== 'cli') {
+    exit("Ce script s'exécute en ligne de commande uniquement.\n");
+}
+
+$jobId = (int) ($argv[1] ?? 0);
+
+if ($jobId <= 0) {
+    exit("Usage : php bin/import-worker <id>\n");
+}
+
+$basePath = dirname(__DIR__);
+
+require $basePath . '/vendor/autoload.php';
+
+Env::load($basePath . '/.env');
+
+$config = new Config($basePath . '/config');
+$config->load();
+
+date_default_timezone_set((string) $config->get('app.timezone', 'UTC'));
+
+// Un import parle à un service distant lent : le temps d'exécution par défaut
+// de PHP l'interromprait en plein travail.
+set_time_limit(0);
+
+$logger = new Logger(
+    $basePath . '/storage/logs',
+    (string) $config->get('log.level', 'error'),
+    (int) $config->get('log.retention_days', 14),
+);
+$connection = new Connection((array) $config->get('database.connections.web', []), $logger);
+
+$container = new Container();
+$container->instance(Container::class, $container);
+$container->instance(Config::class, $config);
+$container->singleton(Logger::class, static fn (): Logger => $logger);
+$container->singleton(Connection::class, static fn (): Connection => $connection);
+$container->singleton(
+    CacheInterface::class,
+    static fn (): CacheInterface => new FileCache(
+        $basePath . '/storage/cache',
+        (string) $config->get('cache.prefix', 'atlas'),
+    ),
+);
+$container->singleton(
+    HttpClientInterface::class,
+    static fn (): HttpClientInterface => new HttpClient((float) $config->get('tracker.api.timeout', 3)),
+);
+
+require $basePath . '/bootstrap/imports.php';
+
+// Verrou : un seul worker par travail. Le fichier reste ouvert le temps du
+// traitement, `flock` le libère à la fin du processus, même en cas d'arrêt
+// brutal — un verrou en base survivrait, lui, à un crash.
+$verrous = $container->make(ImportLock::class);
+$verrou = $verrous->acquire($jobId);
+
+if ($verrou === null) {
+    exit("Un traitement est déjà en cours pour cet import.\n");
+}
+
+$imports = $container->make(ArchiveImportService::class);
+$jobs = $container->make(ImportJobRepository::class);
+
+// Garde-fou : un travail qui n'avance plus (source muette à répétition) ne
+// doit pas boucler indéfiniment.
+$passes = 0;
+$maxPasses = 200;
+
+while ($passes < $maxPasses) {
+    ++$passes;
+
+    $job = $jobs->find($jobId);
+
+    if ($job === null || !in_array((string) $job['status'], ['pending', 'running'], true)) {
+        break;
+    }
+
+    echo $imports->runBatch($jobId) . PHP_EOL;
+}
+
+$verrous->release($jobId, $verrou);

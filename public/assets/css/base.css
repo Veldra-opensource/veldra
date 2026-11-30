@@ -1,0 +1,113 @@
+/**
+ * Fondations : réinitialisation, typographie, éléments natifs.
+ *
+ * Ne contient aucun composant — uniquement ce qui s'applique au document.
+ */
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-base);
+    line-height: var(--line-height-base);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+    margin: 0;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+
+p {
+    margin: 0;
+}
+
+a {
+    color: var(--color-primary);
+    text-decoration: none;
+    transition: color var(--duration-fast) var(--easing);
+}
+
+a:hover {
+    color: var(--color-primary-hover);
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+
+/* Lien d'évitement : visible uniquement au clavier. */
+.skip-link {
+    position: absolute;
+    inset-inline-start: -9999px;
+}
+
+.skip-link:focus {
+    inset-inline-start: var(--space-4);
+    top: var(--space-4);
+    z-index: 200;
+    padding: var(--space-2) var(--space-4);
+    background-color: var(--color-surface-raised);
+    border-radius: var(--radius-md);
+}
+
+/* Masque un élément à l'écran en le laissant aux lecteurs d'écran. */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/*
+ * Préférences d'affichage posées par le serveur sur l'élément racine.
+ *
+ * « Réduire les animations » double la préférence système : un membre peut la
+ * vouloir sur ce site sans l'activer sur toute sa machine.
+ */
+[data-reduce-motion] *,
+[data-reduce-motion] *::before,
+[data-reduce-motion] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}
+
+/* Affichage compact : listes et cartes resserrées. */
+[data-compact] .card {
+    padding: var(--space-3);
+}
+
+[data-compact] .conversation-row,
+[data-compact] .topic-row {
+    padding-block: var(--space-2);
+}
+
+[data-compact] .page {
+    padding-block: var(--space-4);
+}

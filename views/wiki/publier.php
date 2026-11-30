@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Wiki — Publier un torrent.
+ *
+ * @var AtlasTorrent\Core\View\View $view
+ * @var string $section
+ * @var array<string, array{title: string, intro: string, icon: string}> $sections
+ * @var string $heading
+ * @var string $intro
+ */
+
+$view->extend('layouts.app');
+$view->start('content');
+
+ob_start();
+?>
+<section class="card settings__card">
+    <h3 class="settings__section">Le parcours en cinq étapes</h3>
+    <ol class="wiki-steps">
+        <li>Créer le <code>.torrent</code> avec votre client, en le déclarant <strong>privé</strong>.</li>
+        <li>Le déposer sur <a href="/upload">Uploader</a>, choisir une catégorie et décrire la release.</li>
+        <li><strong>Remettre le fichier en seed</strong> depuis le <code>.torrent</code> que le site vous rend.</li>
+        <li>Attendre le passage du staff : la publication reste en file de validation.</li>
+        <li>Une fois validée, elle apparaît au catalogue et vos points commencent à courir.</li>
+    </ol>
+</section>
+
+<section class="card settings__card settings__card--highlight">
+    <h3 class="settings__section">L'étape que tout le monde rate</h3>
+    <p class="settings__note">
+        Le site <strong>vérifie que vous seedez</strong> avant de valider. Tant
+        que le tracker ne voit pas votre client en seed sur cette release, la
+        publication reste en attente — quelle que soit la qualité du reste.
+    </p>
+    <p class="settings__note">
+        Le <code>.torrent</code> que vous avez créé et celui que le site vous
+        rend ne sont pas identiques : le second porte votre passkey et les
+        adresses d'announce. C'est <strong>celui-là</strong> qu'il faut charger
+        dans le client, en pointant vers les fichiers déjà présents sur votre
+        disque. Le client vérifie, trouve tout, et passe en seed sans rien
+        retélécharger.
+    </p>
+</section>
+
+<section class="card settings__card">
+    <h3 class="settings__section">Ce que le formulaire exige</h3>
+
+    <dl class="wiki-facts">
+        <div class="wiki-facts__row">
+            <dt>Titre</dt>
+            <dd>obligatoire, 255 caractères au maximum</dd>
+        </div>
+        <div class="wiki-facts__row">
+            <dt>Catégorie</dt>
+            <dd>obligatoire</dd>
+        </div>
+        <div class="wiki-facts__row">
+            <dt>Description</dt>
+            <dd>obligatoire, entre 20 et 20 000 caractères</dd>
+        </div>
+        <div class="wiki-facts__row">
+            <dt>Fichier</dt>
+            <dd><code>.torrent</code>, marqué privé</dd>
+        </div>
+    </dl>
+
+    <p class="settings__note">
+        Un <code>.torrent</code> dont le hash existe déjà est refusé : le site
+        détecte les doublons à la source, avant même la file de validation.
+    </p>
+</section>
+
+<section class="card settings__card">
+    <h3 class="settings__section">Bien nommer</h3>
+    <p class="settings__note">
+        Le nom est ce qui rend une release trouvable — par les membres, et par
+        Radarr ou Sonarr qui analysent le titre pour reconnaître un épisode.
+        Un titre mal formé est une release invisible.
+    </p>
+
+    <?= $view->include('wiki.partials.code', [
+        'code' => "Film\n  Titre.Original.2024.MULTi.1080p.BluRay.x265-GROUPE\n\n"
+            . "Série — un épisode\n  Titre.Serie.S02E05.MULTi.1080p.WEB-DL.x264-GROUPE\n\n"
+            . "Série — une saison complète\n  Titre.Serie.S02.MULTi.1080p.WEB-DL.x264-GROUPE",
+        'language' => 'text',
+        'label' => 'les exemples de nommage',
+    ]) ?>
+
+    <ul class="wiki-list">
+        <li><strong>Saison et épisode au format <code>S02E05</code></strong> — c'est celui que reconnaissent les outils d'automatisation.</li>
+        <li><strong>Année pour les films</strong> : elle départage les remakes et les titres homonymes.</li>
+        <li><strong>Des points, pas des espaces</strong>, et pas de caractères accentués dans le nom de release.</li>
+        <li><strong>Langue, résolution, source et codec</strong> : c'est ce sur quoi les membres filtrent.</li>
+    </ul>
+</section>
+
+<section class="card settings__card">
+    <h3 class="settings__section">Ce qui fait accepter une publication</h3>
+    <ul class="wiki-list">
+        <li><strong>Les identifiants externes</strong> — IMDB, TMDB ou TVDB. Sans eux, Radarr et Sonarr ne retrouvent la release que par son titre, ce qui est bien plus fragile.</li>
+        <li><strong>Des captures</strong> — elles prouvent la qualité réelle mieux qu'une ligne de description. Elles sont converties en WebP et redimensionnées automatiquement.</li>
+        <li><strong>Le NFO</strong>, s'il existe : il porte les informations techniques d'origine.</li>
+        <li><strong>Les attributs</strong> — résolution, source, codec, langue. Ils alimentent les filtres du catalogue.</li>
+        <li><strong>Une description utile</strong> : ce que contient la release, ce qui la distingue d'une autre déjà en ligne.</li>
+    </ul>
+</section>
+
+<section class="card settings__card">
+    <h3 class="settings__section">Après la mise en ligne</h3>
+    <ul class="wiki-list">
+        <li><strong>Restez en seed.</strong> Une release sans seeder meurt, et le site vous signale les essaims éteints.</li>
+        <li>Vous pouvez publier <strong>au nom d'une team</strong>, et choisir d'afficher ou non votre pseudo.</li>
+        <li>Une release marquée <strong>exclusive</strong> n'existe que sur ce site : ne cochez la case que si c'est vrai.</li>
+        <li>Se désengager d'une publication est possible, mais retire alors le droit de la modifier ou de la retirer.</li>
+    </ul>
+</section>
+<?php
+$body = ob_get_clean();
+
+echo $view->include('wiki.partials.layout', [
+    'heading' => $heading,
+    'intro' => $intro,
+    'section' => $section,
+    'sections' => $sections,
+    'body' => $body,
+]);
+
+$view->stop();

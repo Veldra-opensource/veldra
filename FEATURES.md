@@ -1,0 +1,983 @@
+# Veldra — FEATURES.md
+
+## Vision générale
+
+Veldra est un tracker privé nouvelle génération.
+
+L'objectif est de créer une communauté numérique moderne, intuitive, sécurisée et agréable.
+
+Le site doit être plus qu'un simple catalogue de torrents.
+
+Il doit être une véritable plateforme communautaire avec :
+
+- partage
+- entraide
+- discussion
+- récompenses
+- progression utilisateur
+- outils intelligents
+
+---
+
+## Authentification
+
+### Système sans email
+
+Aucune adresse email.
+
+Connexion uniquement avec :
+
+- pseudo
+- mot de passe
+- code secret numérique
+
+Le code secret :
+
+- entre 0 et 100000000
+- agit comme un second mot de passe
+- est stocké sous forme de hash
+- n'est jamais affiché
+
+### Inscription
+
+Lors de la création du compte, demander :
+
+- pseudo
+- mot de passe
+- confirmation mot de passe
+- code secret
+- confirmation code secret
+- acceptation règlement
+
+Vérifications :
+
+- pseudo disponible
+- mot de passe sécurisé
+- code valide
+- protection anti-bot
+
+### Anti-scraping
+
+Le site est privé, mais un compte légitime peut servir à aspirer le catalogue.
+Deux verrous transitoires, entièrement volatils (politique Zero Log) :
+
+- **Plafond de connexions réussies** (`LoginSuccessLimit`) : au-delà de
+  6 connexions RÉUSSIES par compte et par heure (défaut réglable
+  `AUTH_SUCCESS_MAX_PER_WINDOW`), la connexion est refusée poliment et la
+  session refermée. Un humain ne dépasse jamais ce plafond ; un bot qui se
+  reconnecte en boucle (ex. toutes les 15 minutes) finit bloqué jusqu'à
+  l'expiration de la fenêtre.
+- **Plafond de pages du catalogue** (`ThrottleCatalog`) : au-delà de 60 pages
+  par session et par minute (défaut réglable `SCRAPE_MAX_PER_WINDOW`), le
+  catalogue répond HTTP 429. Les flux RSS et Torznab sont exclus : ils sont
+  faits pour être consommés par des clients.
+
+Les compteurs vivent dans le cache volatile, sous forme d'empreintes hachées
+salées par la clé applicative : aucun pseudo en clair, aucune IP, aucune donnée
+persistée. La fenêtre n'est pas repoussée par un flot continu : le blocage
+expire tout seul.
+
+Limite assumée : le compteur de connexions est par compte ; une aspiration
+répartie sur de nombreux comptes n'est pas détectée, la corrélation exigerait
+d'enregistrer des données interdites.
+
+---
+
+## Profil utilisateur
+
+### Décision — pas de profil public
+
+**Il n'existe pas de page de profil public des membres.** Les autres membres
+ne peuvent pas consulter le profil d'un tiers. Les informations personnelles
+(ratio, temps de seed, badges, upload) restent visibles uniquement par leur
+propriétaire, sur son propre tableau de bord et ses réglages.
+
+Conséquences :
+
+- aucun lien vers un profil depuis les classements, la recherche ou le forum
+- la recherche de membres renvoie les pseudos sans page de destination
+- la messagerie reste accessible par la composition d'un message, pas par un profil
+
+### Personnalisation profil
+
+L'utilisateur peut choisir :
+
+- avatar
+- bannière
+- thème
+- signature forum
+- préférences interface
+
+---
+
+## Tableau de bord utilisateur
+
+Créer un dashboard intelligent.
+
+Afficher :
+
+- résumé compte
+- ratio actuel
+- torrents actifs
+- messages récents
+- notifications
+- progression niveau
+- objectifs
+- recommandations
+
+---
+
+## Système de niveau
+
+Créer un système XP.
+
+L'utilisateur gagne de l'expérience grâce à :
+
+- seed
+- aide communauté
+- participation forum
+- ancienneté
+- événements
+
+Niveaux :
+
+- débutant
+- membre
+- confirmé
+- expert
+- vétéran
+- légende
+
+Les niveaux peuvent débloquer :
+
+- badges
+- personnalisation
+- avantages communautaires
+
+---
+
+## Système de badges
+
+Créer des badges. Exemples :
+
+- **Seed Master** — pour gros temps de seed
+- **Veteran** — pour ancienneté
+- **Helpful** — pour aide forum
+- **Upload Hero** — pour contributions importantes
+- **Community Star** — pour réputation
+
+---
+
+## Système de ratio
+
+Après 500 publications distinctes validées, le compte conserve le ratio
+illimité, même lorsque des torrents quittent le catalogue. Le seuil de ratio
+au téléchargement et les alertes associées sont levés. Les transferts restent
+comptabilisés, et les restrictions ainsi que les obligations de seed
+continuent de s’appliquer. Le compteur démarre avec les torrents actifs lors
+de l’installation de cette règle.
+Le déploiement des fichiers seul conserve le seuil habituel jusqu’à
+l’application de la migration SQL.
+
+Le ratio est un élément central.
+
+Calcul : `upload / download`
+
+Afficher :
+
+- ratio actuel
+- historique
+- évolution
+- classement
+
+Le ratio est un **solde par tranches de 10 Gio** : `(envoyé − reçu) ÷ 10 Gio`.
+10 Go partagés donnent 1, 10 Go téléchargés retirent 1, et 500 Go de solde net
+sont nécessaires pour atteindre 50 (`User::ratio()`). Un nouveau compte reçoit
+150 Gio d'upload crédité (`user.initial_buffer`), soit un ratio de 15. Une division envoyé ÷ reçu
+s'envolait dès que le téléchargement était faible. Les badges de ratio portent
+sur l'upload réel seul, pour que le buffer offert à l'inscription ne les donne pas.
+
+L'upload crédité (acheté avec les points bonus) s'ajoute à l'upload réel pour
+le calcul du ratio : il vit dans un compteur séparé (`credited_upload`) qui
+survit aux synchronisations du tracker (voir « Bonus points »).
+
+Le tableau de bord expose un **détail du ratio** (page « Détail du ratio ») :
+la contribution de chaque torrent au compte — upload, download, temps de seed,
+premières et dernières activités — jointe aux titres du catalogue. Ce sont des
+compteurs agrégés par torrent (jamais un historique), conformes à la règle
+Zero Log ; ils proviennent du tracker via l'API interne.
+
+---
+
+## Hit & Run
+
+Chaque téléchargement d'un torrent **privé** crée une obligation : seed un
+temps donné avant une échéance.
+
+Configuration (`config/site.php`) :
+
+- `site.hr.seedtime_seconds` — temps de seed exigé (défaut : 259200 s = 72 h)
+- `site.hr.grace_days` — délai accordé pour l'atteindre (défaut : 7 jours)
+- `site.hr.evaluate_minutes` — fréquence d'évaluation par le cron (défaut : 6 h)
+- `site.hr.skip_on_freeleech` — les téléchargements gratuits ne créent pas
+  d'obligation (défaut : true)
+- `site.hr.sanctions` — grille des sanctions automatiques :
+  - `restriction_from` — nombre d'infractions à partir duquel la restriction
+    est posée (défaut : 4)
+  - `restriction_level` — niveau de `users.restriction_level` appliqué
+    (défaut : 1, cumulatif via GREATEST : jamais abaissé)
+
+Cycle de vie d'une obligation :
+
+- `pending` — téléchargement effectué, échéance en cours
+- `cleared` — seed suffisant atteint avant l'échéance
+- `expired` — échéance dépassée sans seed suffisant
+- `waived` — levée par le staff
+- `cancelled` — annulée : torrent retiré du catalogue, obligation sans objet
+
+Fonctionnement :
+
+- L'obligation est créée au téléchargement (génération du fichier .torrent)
+  et n'est jamais dupliquée : re-télécharger un même torrent n'empile pas.
+  Une obligation expirée ou levée, en revanche, **renaît** avec une nouvelle
+  échéance : l'expiration n'est pas une amnistie.
+- Un torrent retiré du catalogue ne laisse aucune dette derrière lui : ses
+  obligations en cours sont annulées (`cancelled`), puisque plus rien n'est
+  annoncé par le tracker et que le seed devient impossible — éviter le faux
+  positif.
+- Un téléchargement gratuit ne crée pas d'obligation : torrent marqué
+  freeleech, freeleech global en vigueur ou freeleech personnel du membre.
+  Exiger du seed sur ce que le site offre (y compris le freeleech automatique
+  du swarm rescue) serait un faux positif.
+- Le **seed réel est mesuré par le tracker** et relu via l'API interne
+  (`/api/internal/users/{id}/torrents`) : la politique vit côté web, la
+  télémétrie côté tracker, sans accès croisé aux bases (SECURITY.md).
+- Une tâche cron (`hit-and-run`) évalue les obligations en attente :
+  seed suffisant → clôturée ; échéance dépassée → **infraction** :
+  statut `expired`, **sanction automatique** (voir grille) tracée sur la
+  ligne (`sanction_level`, `sanctioned_at`) et **notification** au membre,
+  nommant le torrent concerné. Le rapport de la passe cite les torrents
+  expirés et le nombre de sanctions (identifiants uniquement : règle Zero
+  Log) ; la page de modération montre les titres.
+- **Sanction automatique à l'expiration** (recidivism, compté sur les
+  infractions `expired` non levées) : 1re → rappel ; 2e → avertissement ;
+  3e → avertissement sévère ; à partir de la 4e → **restriction du compte**
+  (`users.restriction_level`, via GREATEST — une restriction plus forte
+  posée par la modération n'est jamais écrasée). La levée (waive) retire la
+  ligne du passif et du compte des infractions.
+- La levée (waive) par le staff reste possible : elle retire la dette du
+  passif du membre (réhabilitation). Voir ANTI_ABUSE.md.
+- Les torrents publics, qui gardent leur swarm d'origine, ne font pas l'objet
+  d'une telle exigence.
+
+Pages :
+
+- membre : `/parametres/hit-and-run` — **infractions** par défaut (sanction
+  appliquée, avec date), historique complet via l'onglet « Historique »
+  (progression du seed relevée en temps réel, échéances, statuts)
+- staff : `/moderation/hit-and-run` (permission `moderation.warn`) — liste
+  filtrable par statut, **infractions par défaut** avec leur sanction, levée
+  des dettes
+
+---
+
+## Bonus points
+
+Créer une monnaie interne communautaire.
+
+Gagnée par :
+
+- seed (proportionnel au temps de seed, multiplié par la réputation)
+- événements
+- récompenses
+- participation
+
+Utilisable pour :
+
+- bonus ratio : conversion de points en upload crédité sur la page
+  Récompenses (`/recompenses`), au taux `bonus.points_per_gb` points par
+  giga-octet — taux affiché avant conversion, solde revérifié côté serveur,
+  achat atomique (verrou de ligne) et enregistré au registre `bonus_events`
+  (motif `spend`)
+- freeleech personnel
+- récompenses
+- mini-jeux (`/mini-jeux`) : divertissement payé en points bonus
+
+### Mini-jeux
+
+Treize jeux d'argent, joués avec les points bonus. Chaque partie coûte des
+points (tarif configurable en administration) et peut en rapporter. Le RTP
+(retour théorique) est volontairement inférieur à 100 % : sur la durée, les
+jeux consomment des points — ils ne sont pas une source de revenu.
+
+- **Pile ou Face** (10 pts) : pile ou face, 50 % de chance, gain 1,8× la mise.
+  Animation : pièce 3D qui saute et tourne.
+- **Dés** (20 pts) : deux dés de 1 à 6, pariez sur la somme (2-12), gain 7× la
+  mise. Animation : deux dés 3D qui roulent et rebondissent.
+- **Roulette** (25 pts) : rouge (18/37), noir (18/37), vert (1/37). Rouge et
+  noir paient 1,8×, le vert paie 8×. Animation : roue européenne 37 segments.
+- **Machine à sous** (15 pts) : trois rouleaux de six symboles. Trois
+  identiques : 6× la mise. Deux identiques : 0,3×. Animation : rouleaux.
+- **Mines** (30 pts) : grille 5×5, 5 mines cachées. Chaque case sûre
+  multiplie la mise par 1,15. Animation : grille qui se révèle case par case.
+- **Crash** (20 pts) : un multiplicateur monte. Fixez une cible (1,5× à 10×).
+  Si le crash survient avant, tout est perdu. RTP 97 %. Animation : courbe.
+- **Plinko** (15 pts) : une bille tombe à travers 10 rangées de clous. Les
+  bords paient 5×, le centre 0,2×. Animation : bille qui rebondit.
+- **Scratch Card** (20 pts) : grille 3×3, 8 lignes gagnantes. 3 symboles
+  identiques sur une ligne : 5× la mise. Animation : grille qui se gratte.
+- **Blackjack** (30 pts) : hit ou stand. Le croupier tire à 17. Gain 2× la
+  mise, égalité rembourse. Animation : cartes distribuées une par une.
+- **Wheel of Fortune** (25 pts) : 8 segments pondérés, du ×0 au ×3.
+  Animation : roue qui tourne.
+- **Higher / Lower** (15 pts) : une carte (1-100) est montrée. La suivante
+  sera-t-elle plus haute ou plus basse ? Gain 1,8×. Animation : cartes.
+- **Keno** (20 pts) : choisissez 5 numéros parmi 40. 20 sont tirés. 5/5
+  rapporte 50× la mise. Animation : numéros qui s'illuminent.
+- **Lucky Boxes** (25 pts) : 3 coffres parmi 12 s'ouvrent. Chacun contient
+  un multiplicateur (0 à 10). Animation : coffres qui s'ouvrent.
+
+Sécurité :
+
+- Le solde est vérifié sous verrou de ligne (transaction atomique) : pas de
+  partie sans solde, pas de double débit.
+- Les comptes restreints ne peuvent pas jouer.
+- Les coûts et l'activation viennent des réglages d'administration
+  (`games.enabled`, `games.coinflip_cost`, etc.).
+- Les requêtes AJAX reçoivent le résultat en JSON (pour les animations) ;
+  les requêtes classiques reçoivent une redirection avec flash.
+- Le résultat du tirage est inclus dans la réponse (`data`) pour que le
+  client puisse animer le résultat réel.
+
+---
+
+## Système Freeleech
+
+Support :
+
+- freeleech global (tous les torrents, activable par le staff)
+- freeleech hebdomadaire automatique (récurrent, jour configurable)
+- freeleech torrent (par uploader autorisé)
+
+Afficher clairement :
+
+- raison (ex. « Mercredi freeleech »)
+- jour concerné
+- fin du freeleech ponctuel si posé
+
+Réglages (contrôlables par l'admin, table `settings`) :
+
+- `torrent.freeleech_global` : freeleech global actif
+- `torrent.freeleech_reason` : raison affichée
+- `torrent.freeleech_until` : fin du freeleech ponctuel
+- `torrent.freeleech_weekly` : freeleech hebdomadaire automatique
+- `torrent.freeleech_weekday` : jour de la semaine (1 = lundi … 7 = dimanche, défaut 3 = mercredi)
+
+### Impact réel sur le ratio
+
+Le freeleech n'est pas décoratif : le tracker est informé et ne débite pas le
+download pendant l'événement.
+
+- à la publication, le marquage `is_freeleech` du torrent part au tracker
+  (`POST /api/internal/torrents`) ;
+- `bin/sync-stats` pousse l'état de l'événement (actif, fin, jour hebdo) à
+  chaque passe (`POST /api/internal/freeleech/event`) ;
+- le tracker décide à chaque annonce (FreeleechResolver) : upload et temps de
+  seed restent crédités, download non. Le pair conserve ses totaux bruts, seul
+  l'écart postérieur à l'événement est débité.
+
+Voir TRACKER_ENGINE.md → « Freeleech » pour le détail de l'API interne.
+
+---
+
+## Torrents
+
+Chaque torrent possède :
+
+- titre
+- description
+- catégorie
+- tags
+- taille
+- fichiers
+- uploader
+- date ajout
+- seeders
+- leechers
+- hash
+- historique
+
+### Catégories et sous-catégories
+
+Hiérarchie à deux niveaux (`parent_id` auto-référencé) :
+
+- catégories de niveau 0 : Films, Séries, Musique, Jeux vidéo, Logiciels, Livres & BD, Autres
+- sous-catégories : chaque parent porte ses feuilles (ex. Films → Action, SF, Comédie…)
+- un torrent appartient à une seule catégorie, parent ou feuille
+
+Filtrage (`/torrents?categorie=slug`) :
+
+- sélectionner un parent affiche le parent **et** ses sous-catégories
+- sélectionner une sous-catégorie ne remonte que ses torrents
+- le compteur d'un parent inclut les torrents de ses sous-catégories
+- slugs préfixés par le parent (ex. `films-action`) : lisibles et stables
+
+Affichage :
+
+- le sélecteur de filtre regroupe les sous-catégories par parent (`<optgroup>`)
+- le fil d'Ariane du détail affiche Parent › Sous-catégorie
+- les cartes du catalogue affichent « Parent · Sous-catégorie »
+
+### Contenu adulte
+
+Une catégorie peut être marquée adulte (`torrent_categories.is_adult`), c'est le
+cas de « XXX ». Le marquage vit sur la catégorie, pas sur chaque torrent : décider
+le statut adulte par release exigerait un jugement par ligne, alors qu'une
+catégorie est une déclaration unique.
+
+Le masquage est une **préférence de compte**, pas une permission : `display.hide_adult`,
+réglable dans **Paramètres → Affichage**. Désactivée (défaut), tout est visible.
+
+Quand un membre l'active :
+
+- la catégorie adulte disparaît de la barre des catégories du catalogue ;
+- ses torrents disparaissent du catalogue, de la recherche, des favoris, des
+  listes de team et des vitrines de l'accueil ;
+- la fiche, le NFO et le téléchargement du fichier .torrent sont introuvables
+  (404), même par URL directe.
+
+Un visiteur non connecté n'a pas de préférence : il voit le contenu adulte,
+comme un compte sans masquage.
+
+### Page torrent
+
+Créer une page moderne.
+
+Afficher :
+
+- informations principales
+- description
+- fichiers
+- screenshots
+- commentaires
+- statistiques
+- utilisateurs seedant
+
+Actions :
+
+- télécharger
+- ajouter favoris
+- commenter
+- signaler
+
+### Recherche torrents
+
+Créer une recherche avancée.
+
+Fonctions :
+
+- recherche instantanée
+- filtres
+- catégories
+- tags
+- taille
+- date
+- seeders
+- uploader
+
+### Moteur de recherche du catalogue
+
+La recherche du catalogue (`/torrents?q=…`) s'appuie sur un index FULLTEXT
+InnoDB (`ft_torrents_search` sur `title` + `description`, migration 0068),
+choisi pour tenir un catalogue de 50 000 à 100 000 torrents : le `LIKE %…%`
+qui balayait toute la table à chaque requête ne tiendrait plus la charge à ce
+volume.
+
+Comportement :
+
+- les mots sont cherchés séparément (OU implicite) : « avatar dune » retrouve
+  les deux, le tri par pertinence place le titre complet en premier ;
+- les opérateurs de syntaxe FULLTEXT (`+ - < > ( ) ~ * " @`) saisis par un
+  membre sont neutralisés (chaque mot est cité) ;
+- un mot de moins de 3 caractères (« 4K », « UHD », « HD ») n'est pas indexé
+  par MariaDB (`innodb_ft_min_token_size = 3`) : si la recherche n'en contient
+  que de tels, elle retombe sur le LIKE, qui balaie la table mais répond.
+
+### Upload torrent
+
+Créer un assistant intelligent.
+
+Étapes :
+
+1. Upload fichier torrent
+2. Analyse automatique
+3. Récupération métadonnées
+4. Choix catégorie
+5. Ajout description
+6. Ajout images
+7. Validation
+
+**Anti-doublon (empreinte exacte)** : deux fichiers `.torrent` qui décrivent
+le même contenu partagent le même `info_hash` (SHA-1 de la section `info`,
+calculée sur les octets d'origine du fichier). Un dépôt portant un `info_hash`
+déjà présent est refusé sans rien insérer, et la page upload explique la
+situation en dirigeant le membre vers la fiche existante :
+
+- il ne possède pas encore le contenu : télécharger le `.torrent` de la fiche
+  et mettre son client en seed ;
+- il possède déjà les données : ouvrir le `.torrent` de la fiche dans son
+  client — celui-ci reconnaît les fichiers (même empreinte) et rejoint le
+  swarm en seed, sans retélécharger les données.
+
+La clé unique `uq_torrents_info_hash` rend de toute façon un doublon
+impossible au niveau de la base : la vérification ne sert qu'à refuser avant
+insertion et à orienter le membre.
+
+### Torrents publics
+
+Un .torrent portant des trackers publics (sans drapeau privé) est accepté tel
+quel : il est dit **public** et aucune différence visuelle ne le distingue
+d'un torrent du site.
+
+- **Détection automatique** à la lecture du fichier : un torrent est public
+  s'il contient des URLs d'annonce http/https et pas de drapeau `private`
+  (max. 16 annonceurs, dédupliqués). Ces URLs sont conservées.
+- **Compteurs de swarm** : le web relève périodiquement (tâche cron) les
+  seeders/leechers/completed auprès des trackers publics par scrape, et les
+  additionne à ceux du tracker du site. Un tracker muet laisse les compteurs
+  précédents intacts (jamais zéro en lieu d'une absence de réponse).
+  Le relevé est aussi **déclenché immédiatement à la publication** (et à la
+  mise en ligne d'une publication en attente) : la fiche montre dès le premier
+  instant les seedeurs réels — ceux du tracker du site comme ceux des trackers
+  d'origine — sans attendre le prochain passage du cron.
+- **Téléchargement** : le fichier reconstruit garde les trackers d'origine et
+  y ajoute le tracker d'Veldra avec la passkey du membre. Il reste non
+  privé (`private = 0`), donc ouvert à DHT/PEX et aux pairs des trackers
+  publics.
+- **Ratio** : la passkey ajoutée fait compter l'upload/download du membre via
+  le tracker du site, comme pour tout torrent.
+
+La publication d'un torrent privé du site est inchangée.
+
+### Système de validation torrent
+
+Selon permissions :
+
+- validation automatique
+- validation uploader confirmé
+- validation staff
+
+**Preuve de seed — « soit tu seed, soit on valide pas ».** Toute publication
+soumise à validation est poussée au tracker **dès l'upload** (statut
+`pending`) : l'auteur peut donc annoncer et mettre son client en seed avant
+même la mise en ligne. La file de modération affiche l'état de seed de
+l'auteur pour chaque publication, et le geste de validation est refusé tant
+qu'un pair en seed frais de l'auteur n'est pas visible. Si le tracker est
+muet ou non configuré, la validation est suspendue : on ne valide jamais une
+publication dont le seed n'a pas pu être vérifié. Le hash d'un torrent en
+attente n'est visible de personne côté site ; le tracker l'accepte comme
+torrent « en attente » et n'expose rien tant que la fiche n'est pas en ligne.
+
+**Modification d'une publication.** Ce qui a été validé une fois peut être
+détourné ensuite (titre, catégorie, description) : quand **l'auteur** modifie
+une publication en ligne, elle repasse en attente (`pending`) et le staff doit
+la revoir avant qu'elle ne revienne au catalogue. Une modification par le
+staff n'a pas à se valider elle-même.
+
+**Retrait d'une publication.** Retirer sa publication ne la supprime pas quand
+d'autres membres la seedent : le but est de garder la release quoi qu'il
+arrive tant que quelqu'un la partage. L'uploader se **désengage**
+(`uploader_retired_at`) — il n'est plus attribué, son pseudo n'apparaît plus
+sur la fiche, il ne peut plus modifier ni retirer — et le torrent reste actif
+au catalogue et annoncé par le tracker. Elle ne quitte le catalogue que si
+plus personne ne la seede, ou si le staff (décision de modération,
+`torrent.delete`) la retire. Un torrent retiré est marqué `removed` (jamais
+supprimé : commentaires, favoris et historique de partage sont conservés) et
+le tracker cesse de l'annoncer.
+
+### Commentaires torrents
+
+Chaque torrent possède :
+
+- commentaires
+- réponses
+- votes
+- signalements
+
+---
+
+## Favoris
+
+L'utilisateur peut sauvegarder :
+
+- torrents
+- sujets forum
+- utilisateurs
+
+---
+
+## Forum complet
+
+Créer un vrai forum communautaire.
+
+Fonctions :
+
+- catégories
+- forums
+- sujets
+- messages
+- réponses
+- citations
+- réactions
+- abonnements
+- recherche
+
+### Fonctionnalités forum avancées
+
+- éditeur riche
+- Markdown
+- pièces jointes
+- brouillons
+- prévisualisation
+- mentions utilisateurs
+- notifications
+
+### Réputation forum
+
+Les utilisateurs peuvent recevoir :
+
+- likes
+- réputation
+- badges
+
+La réputation peut débloquer :
+
+- rôles
+- avantages
+
+---
+
+## Messagerie privée
+
+Créer un système complet.
+
+Fonctions :
+
+- conversations
+- messages
+- pièces jointes
+- suppression
+- archivage
+- notifications
+
+---
+
+## Notifications
+
+Système temps réel.
+
+Types :
+
+- réponse forum
+- message privé
+- récompense
+- annonce
+- torrent validé
+- avertissement
+
+---
+
+## Classements
+
+Créer des classements. Exemples :
+
+- meilleur seed
+- meilleur uploader
+- meilleure réputation
+- plus ancien membre
+- meilleur contributeur
+
+---
+
+## Événements communautaires
+
+### Concours (implémenté)
+
+Le staff ouvre des concours depuis la modération (`/moderation/evenements`,
+permission `moderation.events`) : un titre, une période bornée et jusqu'à trois
+prix versés en points bonus.
+
+La page publique `/evenements` présente les concours en cours, à venir et
+terminés, avec le classement des trois premiers.
+
+**Contrainte Zero Log** : un concours ne peut mesurer que des actions datées
+(dont `created_at` est conservé sans constituer un historique de navigation) :
+
+- torrents publiés
+- messages de forum postés
+- commentaires laissés
+- points bonus gagnés
+
+Les compteurs cumulés (seed, upload sur période) ne sont **pas** mesurables sur
+une fenêtre : la Zero Log ne conserve pas ces séries temporelles.
+
+**Clôture** : manuelle depuis la modération, ou automatique par la tâche
+`event-closure` du cron (5 min). Les trois premiers reçoivent leurs points en
+une seule passe, tracée (raison `event`) ; un concours clôturé ne se modifie ni
+ne se supprime plus. Les actions d'un membre restreint ou sanctionné ne
+comptent pas dans le classement.
+
+### Objectifs communautaires (implémenté)
+
+Le staff définit des objectifs (permission `moderation.goals`) affichés sur le
+tableau de bord de chaque membre : une métrique, une cible, une période
+(`ever`, `month`, `week`) et une récompense en points. Seules les métriques
+datées acceptent une période courte ; les compteurs cumulés se mesurent
+« depuis toujours ».
+
+---
+
+## Système d'invitations
+
+### Décision — pas de système d'invitation
+
+**Il n'existe aucun système d'invitation.** Le site est ouvert en permanence
+aux inscriptions (`site.registration_open` = 1, `site.invite_only` = 0). Le
+champ `user.default_invites` est conservé mais inutilisé. Aucun code
+d'invitation, aucune limite, aucun historique à créer.
+
+---
+
+## Administration
+
+Créer un panneau complet.
+
+Gestion :
+
+- utilisateurs
+- torrents
+- forum
+- rôles
+- permissions
+- paramètres
+- annonces
+- événements
+
+### Actualités (annonces)
+
+Le module « Actualités » de l'administration (`/administration/annonces`)
+permet de publier des annonces officielles. À la publication :
+
+- chaque membre reçoit une notification (l'auteur compris — « tous les
+  membres sans exception ») ; la préférence `notify.announcement` reste
+  respectée : un membre qui l'a désactivée garde la notification dans son
+  historique, sans la voir dans la cloche ;
+- le clic sur la notification mène au post lui-même (`/annonces/{id}`) et la
+  marque comme lue ;
+- l'accueil ne liste plus les annonces : un bouton « Actualités » dans le
+  bandeau mène à la liste publique (`/annonces`), qui montre les posts actifs
+  en extrait avec pagination ;
+- une annonce masquée ou supprimée n'est plus lisible ni listée : la page
+  publique répond 404, pour ne pas laisser ouverte une URL que le staff a
+  retirée.
+
+Toute action (publication, masquage, réactivation, suppression) laisse une
+trace dans le journal de modération.
+
+### Console du propriétaire
+
+`/administration/console` donne au propriétaire un terminal (serveur web, ou
+serveurs déclarés en SSH) et une console MySQL. Elle est **éteinte par
+défaut** : `OWNER_CONSOLE_ENABLED=true` dans le `.env` l'allume, ce qui permet
+de la garder en préproduction et de la couper en production.
+
+Verrous, tous côté serveur :
+
+- console allumée et rôle principal « propriétaire » (compte d'aperçu exclu),
+  sinon la page répond 404 ;
+- permission `admin.maintenance` et code secret re-vérifié, comme toute page
+  d'administration sensible ;
+- mot de passe ressaisi, valable 15 minutes, 5 essais par quart d'heure ;
+- jeton CSRF, durée et taille de sortie bornées, réponses `no-store`.
+
+Zero Log : ni commande, ni requête, ni résultat n'est enregistré, pas même en
+session. Le journal de modération note seulement l'ouverture et la fermeture.
+Les cibles SSH (`OWNER_CONSOLE_SSH_TARGETS`) utilisent une clé dédiée et une
+vérification stricte de l'empreinte du serveur ; le compte MySQL est celui des
+migrations, sauf `OWNER_CONSOLE_DB_*`.
+
+### Modération
+
+Outils :
+
+- signalements
+- sanctions
+- historique décisions
+- notes internes staff
+- **historique des restrictions** : chaque changement de niveau de
+  restriction est enregistré dans `user_restrictions` avec son auteur,
+  sa raison et sa date de levée — la timeline complète est visible sur
+  le dossier membre
+- **actions en masse** : la file de validation des torrents propose une
+  sélection par checkboxes avec approbation ou refus groupé (le refus
+  en masse transmet un motif commun à chaque auteur)
+- **activité du staff** : page `/moderation/journal/activite-staff`
+  agrégeant les décisions par modérateur sur une période configurable
+  (torrents validés, signalements traités, sanctions émises, etc.)
+- **alertes de seuils** : le hub de modération affiche automatiquement
+  des alertes quand une file s'accumule (≥ 10 torrents en attente,
+  ≥ 5 demandes d'aide, ≥ 20 H&R en attente, signalements > 48h)
+- **notes partagées** : post-it persistants à côté du chat du staff
+  (`/moderation/notes`), pour les rappels et procédures — contrairement
+  au chat (fil conversationnel, rétention 14 jours), les notes restent
+  jusqu'à suppression manuelle
+
+**Interdictions par module** (forum, jeux, messagerie) : posées et levées
+depuis le dossier membre sous la permission `user.restrict`, elles coupent une
+seule activité sans restreindre le compte entier (ANTI_ABUSE.md —
+Interdictions par module).
+
+**Modération du forum** (permission `forum.moderate`) : épingler, verrouiller,
+déplacer et supprimer un sujet entier depuis la page du sujet ; la suppression
+d'un message individuel reste sous `forum.delete`. Toutes ces décisions sont
+traçées au journal de modération.
+
+**Raccourcis clavier — décision** : les raccourcis clavier existent pour la
+navigation membre (`Ctrl+K`, touches simples `t`, `f`, `m`, etc. depuis le
+tableau de bord). Aucun raccourci clavier n'est prévu pour les outils de
+modération : les actions de modération sont suffisamment rares et engageantes
+pour justifier une interaction explicite à la souris, et un raccourci
+involontaire sur une action de sanction serait contre-productif.
+
+---
+
+## Statistiques
+
+### Décision — pas de page de statistiques générales
+
+Aucune page publique de statistiques (nombre de torrents, espace total,
+activité) n'est prévue. Le tracker garde ses propres compteurs globaux via
+l'API interne, non exposés au web. La règle Zero Log s'applique inchangée :
+aucun tracking individuel.
+
+---
+
+## Recherche globale
+
+Moteur unifié (`/recherche`), dans la barre supérieure.
+
+Recherche :
+
+- torrents
+- utilisateurs (pseudos affichés sans page de profil — voir « Profil utilisateur »)
+- forum
+- messages autorisés (conversations du demandeur uniquement)
+
+Chaque section est bornée et renvoie vers la recherche détaillée de son module
+quand il y a plus de résultats.
+
+---
+
+## Système intelligent
+
+Le site aide l'utilisateur au quotidien. Ce qui est en place :
+
+- **aide contextuelle** : encart repliable (`components/help`) sur les pages
+  sensibles — inscription, upload, sécurité du compte ;
+- **détection d'erreurs de saisie** : validation immédiate pendant la frappe
+  (`live-errors.js`) sur les mêmes formulaires, en plus de la validation
+  serveur toujours refaite (SECURITY.md) ;
+- **raccourcis clavier** : `Ctrl` + `K` pour la recherche, touches de
+  navigation (`t` catalogue, `f` forum, `m` messages, `j` jeux, `b` boutique,
+  `r` classements) et fenêtre d'aide `?`, disponibles depuis le tableau de
+  bord ;
+- **recommandations** : torrents suggérés d'après les favoris sur le tableau
+  de bord.
+
+---
+
+## API
+
+### Jetons personnels
+
+Les applications externes s'authentifient par **jeton d'API personnel**, créé
+et révoqué dans **Réglages → Accès et API**. Le jeton permet d'agir au nom
+d'un membre sans connaître son mot de passe.
+
+Routes `/api/v1` :
+
+- `GET /moi` — profil du porteur du jeton
+- `GET /derniers` — dernières sorties et exclusivités
+- `GET /categories` — catégories du catalogue
+- `GET /torrents` — recherche avec filtres
+- `GET /torrents/{id}` — fiche d'un torrent
+- `GET /torrents/{id}/fichier` — téléchargement du `.torrent`
+
+L'API interne `/api/internal/*` reste réservée à la communication
+serveur-à-serveur avec Veldra Tracker (TRACKER_ENGINE.md).
+
+### Torznab (Radarr / Sonarr)
+
+Le site expose un endpoint **Torznab** — le protocole qu'utilisent Radarr et
+Sonarr pour interroger un indexeur. L'URL à configurer dans Radarr/Sonarr est :
+
+```
+https://votre-site/api/v1/torznab
+```
+
+La clé d'API est le jeton personnel du membre (préfixe `atlas_`), à saisir
+dans le champ « API Key » de Radarr/Sonarr.
+
+Actions supportées :
+
+- `t=caps` — capacités de l'indexeur (catégories, types de recherche)
+- `t=search` — recherche générique par titre (`q=`)
+- `t=movie` — recherche de films (`q=`, `imdbid=`, `tmdbid=`, `cat=`)
+- `t=tvsearch` — recherche de séries (`q=`, `tvdbid=`, `imdbid=`, `season=`, `ep=`, `cat=`)
+
+**Stratégie « toujours trouvé en premier »** : la recherche par ID externe
+(TMDB, IMDB, TVDB) est tentée d'abord — précis et immédiat. Si l'ID n'existe
+pas encore sur nos torrents, la recherche retombe sur le titre (`q=`). Le
+site répond toujours, même quand les IDs n'ont pas été renseignés à la
+publication. Pour garantir la priorité du site dans Radarr/Sonarr, réglez
+l'indexeur en **priorité 1** dans les paramètres de l'application.
+
+**IDs externes** : à la publication, le service de suggestions récupère
+automatiquement les IDs TMDB (films/séries) et TVDB/IMDB (séries via TVMaze)
+quand le membre choisit une suggestion. Ces IDs sont stockés sur le torrent
+et exposés dans la réponse Torznab, ce qui permet à Radarr/Sonarr de faire
+le lien entre une recherche par ID et le torrent correspondant.
+
+**Téléchargement** : le `.torrent` est servi via
+`/api/v1/torznab/download?id={id}&apikey={clé}`, reconstruit avec la passkey
+du membre — comme pour le flux RSS.
+
+**Catégories** : les catégories du site sont mappées vers les codes Newznab
+standards (Films → 2000, Séries → 5000, Musique → 3000, Jeux → 1000,
+Logiciels → 4000, Livres → 7000, XXX → 6000). Radarr/Sonarr peuvent filtrer
+par catégorie avec le paramètre `cat=`.
+
+---
+
+## Design futuriste
+
+Toutes les fonctionnalités doivent respecter :
+
+- interface moderne
+- animations fluides
+- responsive
+- expérience premium
+
+---
+
+## Règle finale
+
+Veldra doit être :
+
+- un tracker performant
+- une communauté active
+- une plateforme moderne
+- simple pour les nouveaux
+- complète pour les experts
+
+Chaque fonctionnalité doit améliorer l'expérience utilisateur.

@@ -1,0 +1,91 @@
+/**
+ * Dragon décoratif.
+ *
+ * Le dragon (partials/dragon.php) est une chaîne de segments positionnés en
+ * pixels par dragon.js. Il se glisse dans n'importe quel conteneur positionné
+ * — le décor d'une page d'erreur, celui des pages d'authentification — et
+ * reste toujours en retrait du contenu.
+ *
+ * Sa discrétion se règle par conteneur, sans toucher au dragon lui-même :
+ *   .mon-decor { --dragon-opacity: 0.3; }
+ */
+
+.dragon {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    opacity: var(--dragon-opacity, 0.55);
+    pointer-events: none;
+    /* Le dragon n'est animé que par transforms (dragon.js) : l'isoler sur sa
+     * propre couche évite de recomposer la page entière à chaque image. */
+    will-change: transform;
+}
+
+/* Les motifs ne portent aucune couleur : tout vient des tokens, donc le
+ * dragon suit le thème choisi par le membre. */
+.dragon__silhouette {
+    fill: var(--color-primary);
+}
+
+.dragon__detail {
+    fill: var(--color-background);
+}
+
+.dragon__stop--light {
+    stop-color: var(--color-accent);
+}
+
+.dragon__stop--dark {
+    stop-color: var(--color-primary);
+}
+
+/* Arrière-plan de l'espace connecté : le dragon ondule derrière le contenu.
+   Le conteneur est fixe et passe sous la grille (z-index 1 du shell).
+
+   Il est calé sur la barre latérale (left) plutôt que sur tout l'écran : le
+   dragon reste ainsi contenu dans la zone de contenu, sans jamais glisser
+   derrière la navigation. La transition suit celle de la grille. */
+.app-backdrop {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: var(--sidebar-width);
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    --dragon-opacity: 0.25;
+    transition: left var(--duration-base) var(--easing);
+    /* La reprise de la course, d'une page à l'autre, est adoucie par ce fondu
+       d'apparition : le dragon ne surgit pas d'un coup derrière le contenu. */
+    animation: dragon-fade-in 300ms ease-out;
+}
+
+@keyframes dragon-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* Barre latérale rétractée : la zone de contenu s'élargit, le décor suit. */
+html[data-sidebar-collapsed] .app-backdrop {
+    left: var(--sidebar-collapsed-width);
+}
+
+/* Sur écran étroit, la barre est un panneau superposé (hors grille) : le décor
+   reprend alors toute la largeur. */
+@media (max-width: 64rem) {
+    .app-backdrop,
+    html[data-sidebar-collapsed] .app-backdrop {
+        left: 0;
+    }
+}
+
+/* « Réduire les animations » retire le dragon : le fond du thème reprend
+   toute la place, sans décor animé. visibility (et non display) garde la
+   taille du décor, que dragon.js mesure au chargement. */
+html[data-reduce-motion] .app-backdrop {
+    visibility: hidden;
+    animation: none;
+}

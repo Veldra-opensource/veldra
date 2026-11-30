@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: atlas_web
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, sodium, curl, json, openssl, gd
+          coverage: none
+
+      - name: Installer les dépendances
+        run: composer install --no-interaction --no-progress
+
+      - name: Configurer .env
+        run: |
+          cp .env.example .env
+          sed -i 's/^APP_ENV=.*/APP_ENV=testing/' .env
+          sed -i 's/^DB_USERNAME=.*/DB_USERNAME=root/' .env
+          sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=root/' .env
+          sed -i 's/^DB_MIGRATION_USERNAME=.*/DB_MIGRATION_USERNAME=root/' .env
+          sed -i 's/^DB_MIGRATION_PASSWORD=.*/DB_MIGRATION_PASSWORD=root/' .env
+          sed -i "s/^APP_KEY=.*/APP_KEY=$(openssl rand -hex 32)/" .env
+          sed -i "s/^STAFF_CHAT_KEY=.*/STAFF_CHAT_KEY=$(openssl rand -hex 32)/" .env
+          sed -i 's|^TRACKER_API_URL=.*|TRACKER_API_URL=http://127.0.0.1:9999|' .env
+          sed -i 's|^TRACKER_API_KEY=.*|TRACKER_API_KEY=ci-test-key|' .env
+          sed -i 's|^TRACKER_ANNOUNCE_URLS=.*|TRACKER_ANNOUNCE_URLS=http://127.0.0.1:9999/announce|' .env
+
+      - name: Appliquer les migrations
+        run: php database/migrate.php
+
+      - name: Appliquer les seeders
+        run: php database/migrate.php --seed
+
+      - name: Lancer les tests
+        run: php tests/run.php
+
