@@ -502,3 +502,12 @@ journalctl -u veldra-auto-update.service -n 50
 
 Le `.env` et `storage/` ne sont jamais suivis par Git : une mise à jour ne les
 touche pas.
+
+
+## Connexions derrière un proxy inverse
+
+Sur le **site web**, Veldra limite les échecs par pseudo et par adresse d’origine. Si le dernier proxy de la chaîne n’est pas déclaré, ses visiteurs partagent le compteur réseau du proxy.
+
+Dans le `.env` du site, inscrire dans `TRUSTED_PROXIES` uniquement les adresses des proxys maîtrisés qui relaient les requêtes. Utiliser une adresse exacte (`/32` en IPv4 ou `/128` en IPv6) pour le proxy local. Si Cloudflare fait partie de la chaîne, activer `TRUST_CLOUDFLARE` après avoir confirmé que l’entrée publique du proxy local est réservée à Cloudflare et que les en-têtes d’origine sont transmis par la chaîne de confiance. Conserver les seuils de connexion existants.
+
+Avant ce changement, sauvegarder le `.env` hors du dépôt. Vérifier ensuite le parcours de connexion avec un compte de test depuis deux réseaux distincts. Les requêtes de deux visiteurs doivent être comptées séparément. En cas de régression, restaurer le `.env` sauvegardé.
