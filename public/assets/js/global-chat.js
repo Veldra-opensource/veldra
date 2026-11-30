@@ -492,4 +492,18 @@ export function initGlobalChat() {
     if (!depuisAncre() && lire(CLE_OUVERT) === '1' && !masque()) {
         ouvrir(null, true);
     }
+
+    // Un profil ouvert dans cet onglet doit rester visible après la navigation.
+    liste.addEventListener('click', (evenement) => {
+        if (
+            evenement.defaultPrevented || evenement.button !== 0
+            || evenement.ctrlKey || evenement.metaKey || evenement.shiftKey || evenement.altKey
+        ) {
+            return;
+        }
+
+        if (evenement.target.closest('a.global-chat__author')) {
+            fermer();
+        }
+    });
 }
