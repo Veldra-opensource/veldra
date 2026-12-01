@@ -32,6 +32,10 @@ $view->start('content');
         dans un gestionnaire de mots de passe.
     </p>
 
+    <?php if (is_string($credentialExportId ?? null)) : ?>
+        <div class="credential-export" data-credential-export-confirmed="<?= e($credentialExportId) ?>"></div>
+    <?php endif; ?>
+
     <a class="button button--primary button--block" href="/connexion">
         J'ai conservé mes codes, aller à la connexion
     </a>
