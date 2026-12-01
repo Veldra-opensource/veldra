@@ -445,8 +445,9 @@ return static function (TestRunner $test): void {
     $test->assert('lucky box : 3 coffres', count($resultat['data']['boxes']) === 3);
 
     $apresLb = $solde($joueurLb);
-    // 3 coffres parmi 12 : total multiplicateur 0 à 18, solde entre 75 et 475
-    $test->assert('lucky box : solde cohérent', $apresLb >= 75.0 && $apresLb <= 475.0);
+    $gainLb = (int) round(25 * array_sum($resultat['data']['boxes']));
+    $test->same('lucky box : gain cohérent', $gainLb, $resultat['reward']);
+    $test->same('lucky box : solde cohérent', 75.0 + $gainLb, $apresLb);
 
     // --- Video Poker ---------------------------------------------------------
     $joueurVp = $creer(1000.0);

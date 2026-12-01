@@ -81,6 +81,10 @@ final class AuthenticateApiToken
             return trim(substr($entete, 7));
         }
 
+        if ($request->isMethod('POST') && $request->path() === '/api/v1/torrents') {
+            return null;
+        }
+
         $direct = trim((string) $request->header('X-Api-Token'));
 
         if ($direct !== '') {

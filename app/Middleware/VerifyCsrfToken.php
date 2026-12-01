@@ -56,6 +56,11 @@ final class VerifyCsrfToken implements Middleware
 
     private function shouldVerify(Request $request): bool
     {
+        // Cette route exige un jeton Bearer, jamais la session du navigateur.
+        if ($request->isMethod('POST') && $request->path() === '/api/v1/torrents') {
+            return false;
+        }
+
         if (in_array($request->method(), self::SAFE_METHODS, true)) {
             return false;
         }
