@@ -146,8 +146,3 @@ echo $view->include('wiki.partials.layout', [
 
 $view->stop();
 ?>
-
-<?php $view->start('scripts'); ?>
-<?php $wikiVersion = filemtime(__DIR__ . '/../../public/assets/js/wiki.js'); ?>
-<script src="/assets/js/wiki.js?v=<?= (int) $wikiVersion ?>" type="module"></script>
-<?php $view->stop(); ?>
