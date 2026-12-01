@@ -75,7 +75,7 @@ final class AttachmentController extends Controller
     public function show(Request $request): Response
     {
         $filename = (string) $request->route('file');
-        $path = $this->attachments->pathFor($filename);
+        $path = $this->attachments->pathFor($filename, (int) $this->auth->id());
 
         if ($path === null) {
             throw new NotFoundException();
@@ -91,7 +91,7 @@ final class AttachmentController extends Controller
             'Content-Type' => 'image/webp',
             'Content-Length' => (string) strlen($content),
             'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'private, max-age=31536000, immutable',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 }

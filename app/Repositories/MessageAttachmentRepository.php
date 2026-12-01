@@ -37,9 +37,16 @@ final class MessageAttachmentRepository extends Repository
     /**
      * @return array<string, mixed>|null
      */
-    public function findByFilename(string $filename): ?array
+    public function findAccessibleByFilename(string $filename, int $userId): ?array
     {
-        return $this->findBy(['filename' => $filename]);
+        return $this->connection->selectOne(
+            'SELECT a.id FROM message_attachments a
+             LEFT JOIN messages m ON m.id = a.message_id
+             LEFT JOIN conversation_members cm ON cm.conversation_id = m.conversation_id AND cm.user_id = :member
+             WHERE a.filename = :filename
+               AND (cm.user_id IS NOT NULL OR (a.message_id IS NULL AND a.sender_id = :sender))',
+            ['filename' => $filename, 'member' => $userId, 'sender' => $userId],
+        );
     }
 
     /**
