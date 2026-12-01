@@ -32,8 +32,7 @@ ob_start();
         <h3 class="settings__section">Votre nouveau jeton</h3>
 
         <div class="alert alert--warning" role="alert">
-            Copiez-le maintenant : il ne sera plus jamais affiché. Seule son
-            empreinte est conservée.
+            Copiez ce jeton pour configurer votre application. Conservez-le en lieu sûr.
         </div>
 
         <?= $view->include('components.secret', [

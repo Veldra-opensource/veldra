@@ -131,7 +131,7 @@ final class AccessSettingsController extends Controller
         }
 
         $this->session->flash(self::TOKEN_KEY, $token['token']);
-        $this->flash('warning', 'Jeton créé. Copiez-le maintenant : il ne sera plus affiché.');
+        $this->flash('success', 'Jeton API créé.');
 
         return $this->redirect('/parametres/acces');
     }
