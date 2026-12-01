@@ -12,6 +12,7 @@ return [
     'name' => Env::get('APP_NAME', 'Veldra'),
     'env' => Env::get('APP_ENV', 'production'),
     'debug' => (bool) Env::get('APP_DEBUG', false),
+    'api_torrent_submission' => Env::get('API_TORRENT_SUBMISSION', false) === true,
     'url' => Env::get('APP_URL', 'http://localhost:8000'),
     'timezone' => Env::get('APP_TIMEZONE', 'Europe/Paris'),
     'locale' => Env::get('APP_LOCALE', 'fr'),

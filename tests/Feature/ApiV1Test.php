@@ -101,6 +101,13 @@ return static function (TestRunner $test): void {
     $test->assert('sans jeton : réponse JSON', str_contains($sans->content(), 'jeton_manquant'));
     $test->same('sans jeton : aucun compte lié', null, $contexte->userId());
 
+    $publication = static fn (array $headers, array $query = []): Request
+        => Request::create('POST', '/api/v1/torrents', $query, [], $headers);
+    $test->same('publication : jeton dans URL refusé', 401,
+        $middleware->handle($publication([], ['apikey' => $jeton]), $suivant)->status());
+    $test->same('publication : en-tête alternatif refusé', 401,
+        $middleware->handle($publication(['HTTP_X_API_TOKEN' => $jeton]), $suivant)->status());
+
     // --- Jeton inconnu -------------------------------------------------------
     $faux = $middleware->handle(
         $requete(['Authorization' => 'Bearer atlas_' . str_repeat('0', 48)]),

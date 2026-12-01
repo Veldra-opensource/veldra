@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AtlasTorrent\Controllers\Api\TorznabController;
+use AtlasTorrent\Controllers\Api\TorrentSubmissionController;
 use AtlasTorrent\Controllers\Api\V1Controller;
 use AtlasTorrent\Core\Routing\Router;
 use AtlasTorrent\Middleware\AuthenticateApiToken;
@@ -27,6 +28,7 @@ $router->group(
         $router->get('/categories', [V1Controller::class, 'categories'])->setName('api.v1.categories');
 
         $router->get('/torrents', [V1Controller::class, 'torrents'])->setName('api.v1.torrents');
+        $router->post('/torrents', [TorrentSubmissionController::class, 'store'])->setName('api.v1.torrents.store');
         $router->get('/torrents/{id:\d+}', [V1Controller::class, 'torrent'])->setName('api.v1.torrent');
 
         // Le `.torrent` est servi avec la clé du porteur du jeton : c'est le

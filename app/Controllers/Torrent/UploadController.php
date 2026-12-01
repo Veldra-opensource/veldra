@@ -332,42 +332,8 @@ final class UploadController extends Controller
     {
         $userId = (int) $this->auth->id();
 
-        $data = Validator::make($request->all(), [
-            'title' => 'nullable|string|max:255',
-            'category_id' => 'required|integer',
-            'team_id' => 'nullable|integer',
-            'show_uploader' => 'nullable|integer',
-            'description' => 'required|string|min:20|max:20000',
-            'tmdb_id' => 'nullable|integer',
-            'imdb_id' => 'nullable|string|max:20',
-            'tvdb_id' => 'nullable|integer',
-        ], [
-            'category_id.required' => 'Choisissez une catégorie.',
-            'description.required' => 'Décrivez ce que vous publiez.',
-            'description.min' => 'La description doit compter au moins 20 caractères.',
-        ])->validate();
-
         try {
-            $this->screenshots->assertAcceptable($request->files('screenshots'));
-            $contents = $this->readUpload($request);
-
-            $result = $this->publisher->publish($userId, $contents, [
-                'title' => $data['title'] ?? null,
-                'category_id' => $data['category_id'],
-                'team_id' => $data['team_id'] ?? null,
-                'show_uploader' => $data['show_uploader'] === '1',
-                'description' => $data['description'],
-                'is_freeleech' => $request->string('is_freeleech') === '1',
-                'is_exclusive' => $request->string('is_exclusive') === '1',
-                'attributes' => (array) ($request->all()['attributes'] ?? []),
-                'nfo' => $this->readNfo($request),
-                'tmdb_id' => $data['tmdb_id'] ?? null,
-                'imdb_id' => $data['imdb_id'] ?? null,
-                'tvdb_id' => $data['tvdb_id'] ?? null,
-            ]);
-
-            // Après la publication : une capture ne doit pas empêcher un
-            // torrent valide d'exister, mais son échec doit rester visible.
+            $result = $this->submit($request, $userId);
             $this->screenshots->append($result['id'], $request->files('screenshots'));
         } catch (DuplicateTorrentException $doublon) {
             // Dépôt d'un fichier déjà publié, à l'empreinte près. Le refus est
@@ -415,6 +381,43 @@ final class UploadController extends Controller
         $this->flash('success', 'Votre torrent est en ligne.');
 
         return $this->redirect('/torrents/' . $result['id']);
+    }
+
+    /** @return array{id: int, pending: bool} */
+    public function submit(Request $request, int $userId): array
+    {
+        $data = Validator::make($request->all(), [
+            'title' => 'nullable|string|max:255',
+            'category_id' => 'required|integer',
+            'team_id' => 'nullable|integer',
+            'show_uploader' => 'nullable|integer',
+            'description' => 'required|string|min:20|max:20000',
+            'tmdb_id' => 'nullable|integer',
+            'imdb_id' => 'nullable|string|max:20',
+            'tvdb_id' => 'nullable|integer',
+        ], [
+            'category_id.required' => 'Choisissez une catégorie.',
+            'description.required' => 'Décrivez ce que vous publiez.',
+            'description.min' => 'La description doit compter au moins 20 caractères.',
+        ])->validate();
+
+        $this->screenshots->assertAcceptable($request->files('screenshots'));
+        $contents = $this->readUpload($request);
+
+        return $this->publisher->publish($userId, $contents, [
+            'title' => $data['title'] ?? null,
+            'category_id' => $data['category_id'],
+            'team_id' => $data['team_id'] ?? null,
+            'show_uploader' => ($data['show_uploader'] ?? null) === '1',
+            'description' => $data['description'],
+            'is_freeleech' => $request->string('is_freeleech') === '1',
+            'is_exclusive' => $request->string('is_exclusive') === '1',
+            'attributes' => (array) ($request->all()['attributes'] ?? []),
+            'nfo' => $this->readNfo($request),
+            'tmdb_id' => $data['tmdb_id'] ?? null,
+            'imdb_id' => $data['imdb_id'] ?? null,
+            'tvdb_id' => $data['tvdb_id'] ?? null,
+        ]);
     }
 
     /**
