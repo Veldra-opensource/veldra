@@ -25,6 +25,7 @@ final class RegisterController extends Controller
 {
     /** Clé de session portant les codes de récupération à afficher une fois. */
     private const RECOVERY_KEY = '__recovery_codes';
+    private const EXPORT_KEY = '__credential_export_id';
 
     public function __construct(
         View $view,
@@ -121,6 +122,10 @@ final class RegisterController extends Controller
         // Les codes ne sont lisibles qu'une fois : ils transitent par un flash
         // de session et ne sont jamais réaffichables ensuite.
         $this->session->flash(self::RECOVERY_KEY, $codes);
+        $exportId = $request->string('credential_export_id');
+        if (preg_match('/\A[a-f0-9]{32}\z/', $exportId) === 1) {
+            $this->session->flash(self::EXPORT_KEY, $exportId);
+        }
 
         return $this->redirect('/inscription/codes-de-recuperation');
     }
@@ -139,6 +144,7 @@ final class RegisterController extends Controller
         return $this->render('auth.recovery-codes', [
             'title' => 'Codes de récupération',
             'codes' => $codes,
-        ]);
+            'credentialExportId' => $this->session->getFlash(self::EXPORT_KEY),
+        ])->withHeaders(['Cache-Control' => 'private, no-store']);
     }
 }

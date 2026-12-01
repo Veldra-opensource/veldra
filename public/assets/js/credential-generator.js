@@ -3,8 +3,7 @@
  *
  * Deux services rendus à qui s'inscrit sur un site sans adresse email :
  * proposer des secrets solides plutôt que de laisser inventer un douzième
- * mot de passe, et permettre de les mettre de côté avant de valider — car
- * après validation, plus rien n'est réaffichable.
+ * mot de passe, et permettre de sauvegarder les identifiants après inscription.
  *
  * Tout se passe dans le navigateur. Les secrets sont tirés de
  * `crypto.getRandomValues`, jamais de `Math.random` qui n'est pas conçu pour
@@ -18,7 +17,7 @@
  * sous le bouton.
  */
 
-import { CODE_CHIFFRES, criteresCodeSecret, criteresMotDePasse } from './credential-strength.js';
+import { CODE_CHIFFRES, criteresCodeSecret } from './credential-strength.js';
 
 /**
  * Alphabet du mot de passe généré.
@@ -229,58 +228,54 @@ function installerGeneration(champ) {
     outils(champ).append(action);
 }
 
-function installerExport(formulaire) {
-    const pseudo = formulaire.elements.username ?? null;
-    const mdp = formulaire.querySelector('[data-force="password"]');
-    const code = formulaire.querySelector('[data-force="secret"]');
+const EXPORT_INSCRIPTION = 'veldra:credential-export';
 
-    if (pseudo === null || mdp === null || code === null) {
+function installerExport(formulaire) {
+    formulaire.addEventListener('formdata', ({ formData }) => {
+        try {
+            const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+                (octet) => octet.toString(16).padStart(2, '0')).join('');
+            sessionStorage.setItem(EXPORT_INSCRIPTION, JSON.stringify({
+                id,
+                pseudo: String(formData.get('username') ?? '').trim(),
+                mdp: String(formData.get('password') ?? ''),
+                code: String(formData.get('secret_code') ?? '').replace(/\s+/gu, ''),
+            }));
+            formData.set('credential_export_id', id);
+        } catch {
+            // Le stockage peut être bloqué. L'inscription reste possible.
+        }
+    });
+}
+
+function proposerExport() {
+    const zone = document.querySelector('[data-credential-export-confirmed]');
+    let sauvegarde;
+    try {
+        const valeur = sessionStorage.getItem(EXPORT_INSCRIPTION);
+        sessionStorage.removeItem(EXPORT_INSCRIPTION);
+        sauvegarde = JSON.parse(valeur);
+    } catch {
         return;
     }
 
-    const zone = document.createElement('div');
-    zone.className = 'credential-export';
+    if (zone === null || sauvegarde?.id !== zone.dataset.credentialExportConfirmed) {
+        return;
+    }
 
-    const action = bouton('Enregistrer mes identifiants (.txt)', 'Le fichier est créé sur votre poste, rien n’est envoyé');
-    action.classList.add('credential-export__action');
-
+    const action = bouton('Enregistrer mes identifiants (.txt)', 'Le fichier est créé sur votre poste');
     const note = document.createElement('p');
     note.className = 'credential-export__note';
-
-    const message = document.createElement('span');
-    message.className = 'credential-export__message';
-    message.setAttribute('role', 'status');
-
-    note.textContent = 'Fichier en clair : à ranger dans un gestionnaire de mots de passe, puis à supprimer.';
-    zone.append(action, note, message);
-
-    const actualiser = () => {
-        // Rien à sauvegarder tant que les trois champs ne sont pas remplis, et
-        // un fichier incomplet serait pire qu'aucun fichier.
-        const valide = criteresMotDePasse(mdp.value, pseudo.value).every((c) => c.rempli)
-            && criteresCodeSecret(code.value).every((c) => c.rempli)
-            && pseudo.value.trim() !== '';
-
-        action.disabled = !valide;
-    };
-
-    action.addEventListener('click', () => {
-        telecharger(pseudo.value.trim(), mdp.value, code.value);
-        message.textContent = 'Fichier enregistré. Vérifiez-le avant de créer le compte.';
-    });
-
-    [pseudo, mdp, code].forEach((champ) => champ.addEventListener('input', actualiser));
-    actualiser();
-
-    // Avant le bouton d'envoi : on sauvegarde, puis on valide.
-    formulaire.querySelector('[type="submit"]')?.before(zone);
+    note.textContent = 'Ce fichier contient vos identifiants en clair. Rangez-les dans un gestionnaire de mots de passe, puis supprimez le fichier.';
+    action.addEventListener('click', () => telecharger(sauvegarde.pseudo, sauvegarde.mdp, sauvegarde.code));
+    zone.append(action, note);
 }
 
 export function initCredentialGenerator() {
     document.querySelectorAll('[data-force]').forEach(installerGeneration);
+    proposerExport();
 
     const formulaire = document.querySelector('[data-credential-export]');
-
     if (formulaire !== null) {
         installerExport(formulaire);
     }
