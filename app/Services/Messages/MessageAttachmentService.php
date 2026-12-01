@@ -57,7 +57,7 @@ final class MessageAttachmentService
         $optimized = $this->optimizer->optimize((string) $file['tmp_name']);
         $id = $this->attachments->create($senderId, $optimized, $originalName);
 
-        $url = '/uploads/messages/' . $optimized['filename'];
+        $url = '/messages/attachments/' . $optimized['filename'];
 
         return [
             'id' => $id,
@@ -72,7 +72,7 @@ final class MessageAttachmentService
      */
     public function linkToMessage(int $messageId, int $senderId, string $content): void
     {
-        preg_match_all('#/uploads/messages/([a-f0-9]{32}\.webp)#', $content, $matches);
+        preg_match_all('#/(?:messages/attachments|uploads/messages)/([a-f0-9]{32}\.webp)#', $content, $matches);
 
         if (($matches[1] ?? []) === []) {
             return;
@@ -84,13 +84,13 @@ final class MessageAttachmentService
     /**
      * Chemin disque d'une pièce à diffuser, ou null si inconnue.
      */
-    public function pathFor(string $filename): ?string
+    public function pathFor(string $filename, int $userId): ?string
     {
         if (preg_match(self::FILENAME_PATTERN, $filename) !== 1) {
             return null;
         }
 
-        if ($this->attachments->findByFilename($filename) === null) {
+        if ($this->attachments->findAccessibleByFilename($filename, $userId) === null) {
             return null;
         }
 

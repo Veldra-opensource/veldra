@@ -351,8 +351,10 @@ final class Markdown
                 : $this->escape($alt);
         }
 
-        // Image : uniquement une pièce jointe du forum, jamais un serveur tiers.
-        if (preg_match('#^/uploads/forum/[a-f0-9]{32}\.webp$#u', $url) === 1) {
+        // Les anciens messages contiennent encore le chemin d'origine.
+        $url = preg_replace('#^/uploads/messages/(?=[a-f0-9]{32}\.webp$)#D', '/messages/attachments/', $url) ?? $url;
+
+        if (preg_match('#^/(?:uploads/forum|messages/attachments)/[a-f0-9]{32}\.webp$#D', $url) === 1) {
             $size = '';
             $size .= $width !== null ? ' width="' . $width . '"' : '';
             $size .= $height !== null ? ' height="' . $height . '"' : '';
