@@ -22,7 +22,7 @@ import { initTruncationTooltips } from './truncation.js';
 import { initMediaUploads } from './media-upload.js';
 import { initTeamOwner } from './team-owner.js';
 import { initCredentialStrength } from './credential-strength.js';
-import { initCredentialGenerator } from './credential-generator.js';
+import { initCredentialGenerator } from './registration-credentials.js';
 import { initLiveErrors } from './live-errors.js';
 import { initQuickHelp, initShortcutNav } from './quick-actions.js';
 import { initDonationModal } from './donation.js';
