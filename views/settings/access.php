@@ -208,6 +208,13 @@ ob_start();
                         </span>
                     </div>
 
+                    <?php if ($token['secret'] !== null) : ?>
+                        <?= $view->include('components.secret', [
+                            'label' => 'Jeton API',
+                            'value' => $token['secret'],
+                        ]) ?>
+                    <?php endif; ?>
+
                     <form method="post" action="/parametres/acces/jetons/<?= e($token['id']) ?>/revoquer"
                           data-confirm="Révoquer ce jeton ? L’application qui l’utilise perdra l’accès.">
                         <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">

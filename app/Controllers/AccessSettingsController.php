@@ -66,7 +66,7 @@ final class AccessSettingsController extends Controller
             // application demande « votre clé ».
             'rssKey' => $this->rssKeys->rssKey($userId),
             'siteUrl' => $this->publicUrl(),
-        ]);
+        ])->withHeaders(['Cache-Control' => 'private, no-store']);
     }
 
     /** Régénère la clé d'announce. Exige le mot de passe actuel. */
