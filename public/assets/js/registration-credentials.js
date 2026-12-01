@@ -271,7 +271,7 @@ function proposerExport() {
     zone.append(action, note);
 }
 
-export function initCredentialGenerator() {
+function initCredentialGenerator() {
     document.querySelectorAll('[data-force]').forEach(installerGeneration);
     proposerExport();
 
@@ -280,3 +280,5 @@ export function initCredentialGenerator() {
         installerExport(formulaire);
     }
 }
+
+initCredentialGenerator();
