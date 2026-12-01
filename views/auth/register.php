@@ -110,6 +110,7 @@ $view->start('content');
             </label>
         </div>
 
+        <input type="hidden" name="credential_export_id" value="">
         <button class="button button--primary button--block" type="submit">Créer mon compte</button>
     </form>
 

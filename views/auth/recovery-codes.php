@@ -32,9 +32,9 @@ $view->start('content');
         dans un gestionnaire de mots de passe.
     </p>
 
-    <?php if (is_string($credentialExportId ?? null)) : ?>
-        <div class="credential-export" data-credential-export-confirmed="<?= e($credentialExportId) ?>"></div>
-    <?php endif; ?>
+    <div class="credential-export" data-credential-export-confirmed="<?= e($credentialExportId ?? '') ?>">
+        <p class="credential-export__note">Si le téléchargement des identifiants est indisponible, conservez le pseudo, le mot de passe et le code secret que vous avez saisis.</p>
+    </div>
 
     <a class="button button--primary button--block" href="/connexion">
         J'ai conservé mes codes, aller à la connexion
