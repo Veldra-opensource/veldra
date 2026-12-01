@@ -231,17 +231,22 @@ function installerGeneration(champ) {
 const EXPORT_INSCRIPTION = 'veldra:credential-export';
 
 function installerExport(formulaire) {
-    formulaire.addEventListener('formdata', ({ formData }) => {
+    formulaire.addEventListener('submit', (event) => {
+        if (event.defaultPrevented) {
+            return;
+        }
+
+        const champs = formulaire.elements;
         try {
             const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
                 (octet) => octet.toString(16).padStart(2, '0')).join('');
             sessionStorage.setItem(EXPORT_INSCRIPTION, JSON.stringify({
                 id,
-                pseudo: String(formData.get('username') ?? '').trim(),
-                mdp: String(formData.get('password') ?? ''),
-                code: String(formData.get('secret_code') ?? '').replace(/\s+/gu, ''),
+                pseudo: champs.username.value.trim(),
+                mdp: champs.password.value,
+                code: champs.secret_code.value.replace(/\s+/gu, ''),
             }));
-            formData.set('credential_export_id', id);
+            champs.credential_export_id.value = id;
         } catch {
             // Le stockage peut être bloqué. L'inscription reste possible.
         }
@@ -268,7 +273,7 @@ function proposerExport() {
     note.className = 'credential-export__note';
     note.textContent = 'Ce fichier contient vos identifiants en clair. Rangez-les dans un gestionnaire de mots de passe, puis supprimez le fichier.';
     action.addEventListener('click', () => telecharger(sauvegarde.pseudo, sauvegarde.mdp, sauvegarde.code));
-    zone.append(action, note);
+    zone.replaceChildren(action, note);
 }
 
 function initCredentialGenerator() {
