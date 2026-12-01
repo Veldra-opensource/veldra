@@ -36,3 +36,6 @@ declare(strict_types=1);
         <?= $body ?>
     </div>
 </div>
+
+<?php $wikiVersion = filemtime(__DIR__ . '/../../../public/assets/js/wiki.js'); ?>
+<script src="/assets/js/wiki.js?v=<?= (int) $wikiVersion ?>" type="module"></script>
