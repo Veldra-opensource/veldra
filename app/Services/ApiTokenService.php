@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AtlasTorrent\Services;
 
+use AtlasTorrent\Core\Config;
 use AtlasTorrent\Core\Exceptions\ForbiddenException;
 use AtlasTorrent\Repositories\ApiTokenRepository;
 use SensitiveParameter;
@@ -15,9 +16,8 @@ use SensitiveParameter;
  * connaître son mot de passe — et de lui retirer cet accès sans rien changer
  * d'autre au compte.
  *
- * Le jeton en clair n'est montré qu'une fois, à sa création. Ensuite, seule son
- * empreinte subsiste : un jeton perdu se révoque et se recrée, il ne se
- * retrouve pas.
+ * L'authentification utilise l'empreinte du jeton. Lorsqu'une clé de chiffrement
+ * est configurée, le titulaire peut aussi consulter une copie chiffrée.
  */
 final class ApiTokenService
 {
@@ -33,8 +33,10 @@ final class ApiTokenService
     /** Préfixe reconnaissable, pour repérer un jeton égaré dans un fichier. */
     private const PREFIX = 'atlas_';
 
-    public function __construct(private readonly ApiTokenRepository $tokens)
-    {
+    public function __construct(
+        private readonly ApiTokenRepository $tokens,
+        private readonly ?Config $config = null,
+    ) {
     }
 
     /**
@@ -59,7 +61,8 @@ final class ApiTokenService
         $token = self::PREFIX . bin2hex(random_bytes(24));
         $prefix = substr($token, 0, 8);
 
-        $this->tokens->create($userId, mb_substr($name, 0, 60), $this->fingerprint($token), $prefix);
+        $ciphertext = $this->encryption()?->encrypt($token);
+        $this->tokens->create($userId, mb_substr($name, 0, 60), $this->fingerprint($token), $prefix, $ciphertext);
 
         return ['token' => $token, 'prefix' => $prefix];
     }
@@ -71,7 +74,37 @@ final class ApiTokenService
      */
     public function activeFor(int $userId): array
     {
-        return $this->tokens->activeFor($userId);
+        $tokens = $this->tokens->activeFor($userId);
+        $encryption = $this->encryption();
+
+        foreach ($tokens as &$token) {
+            $ciphertext = $token['token_ciphertext'];
+            unset($token['token_ciphertext']);
+            $token['secret'] = null;
+            if ($encryption !== null && is_string($ciphertext)) {
+                try {
+                    $token['secret'] = $encryption->decrypt($ciphertext);
+                } catch (\RuntimeException) {
+                    // A rotation of the encryption key does not revoke the token.
+                }
+            }
+        }
+        unset($token);
+
+        return $tokens;
+    }
+
+    private function encryption(): ?EncryptionService
+    {
+        if ($this->config === null) {
+            return null;
+        }
+
+        try {
+            return new EncryptionService($this->config);
+        } catch (\RuntimeException) {
+            return null;
+        }
     }
 
     public function revoke(int $id, int $userId): void

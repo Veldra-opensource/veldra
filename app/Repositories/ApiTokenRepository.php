@@ -10,20 +10,20 @@ use SensitiveParameter;
 /**
  * Jetons d'API personnels.
  *
- * Le jeton en clair n'existe qu'une fois, au moment de sa création : seul son
- * empreinte est conservée.
+ * L'empreinte sert à l'authentification. Une copie chiffrée permet l'affichage.
  */
 final class ApiTokenRepository extends Repository
 {
     protected string $table = 'api_tokens';
 
-    public function create(int $userId, string $name, #[SensitiveParameter] string $hash, string $prefix): int
+    public function create(int $userId, string $name, #[SensitiveParameter] string $hash, string $prefix, ?string $ciphertext = null): int
     {
         return $this->insert([
             'user_id' => $userId,
             'name' => $name,
             'token_hash' => $hash,
             'prefix' => $prefix,
+            'token_ciphertext' => $ciphertext,
         ]);
     }
 
@@ -37,7 +37,7 @@ final class ApiTokenRepository extends Repository
     public function activeFor(int $userId): array
     {
         return $this->connection->select(
-            'SELECT `id`, `name`, `prefix`, `created_at`
+            'SELECT `id`, `name`, `prefix`, `created_at`, `token_ciphertext`
              FROM `api_tokens`
              WHERE `user_id` = :user_id AND `revoked_at` IS NULL
              ORDER BY `created_at` DESC',
@@ -79,7 +79,7 @@ final class ApiTokenRepository extends Repository
     public function revoke(int $id, int $userId): bool
     {
         return $this->connection->execute(
-            'UPDATE `api_tokens` SET `revoked_at` = NOW()
+            'UPDATE `api_tokens` SET `revoked_at` = NOW(), `token_ciphertext` = NULL
              WHERE `id` = :id AND `user_id` = :user_id AND `revoked_at` IS NULL',
             ['id' => $id, 'user_id' => $userId],
         ) === 1;
