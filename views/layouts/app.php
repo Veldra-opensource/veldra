@@ -89,6 +89,7 @@ $theme = ($prefs['theme'] ?? 'dark') === 'auto' ? 'dark' : (string) ($prefs['the
     </dialog>
 
     <script src="<?= e(versioned_asset('/assets/js/main.js')) ?>" type="module"></script>
+    <script src="<?= e(versioned_asset('/assets/js/registration-credentials.js')) ?>" type="module"></script>
     <?php $pushVersion = filemtime(__DIR__ . '/../../public/assets/js/push.js'); ?>
     <script src="/assets/js/push.js?v=<?= (int) $pushVersion ?>" type="module"></script>
     <?php if (!($hideBackdropDragon ?? false)) : ?>
