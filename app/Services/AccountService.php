@@ -9,6 +9,7 @@ use AtlasTorrent\Core\Exceptions\ForbiddenException;
 use AtlasTorrent\Core\Media\ImageOptimizer;
 use AtlasTorrent\Core\Security\Hash;
 use AtlasTorrent\Services\TrackerSyncService;
+use AtlasTorrent\Repositories\MobileSessionRepository;
 use AtlasTorrent\Repositories\UserCredentialRepository;
 use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Validators\CredentialStrength;
@@ -39,6 +40,7 @@ final class AccountService
         private readonly string $avatarDir,
         private readonly string $bannerDir,
         private readonly TrackerSyncService $tracker,
+        private readonly ?MobileSessionRepository $mobileSessions = null,
     ) {
     }
 
@@ -77,6 +79,10 @@ final class AccountService
         $this->assertPasswordStrength($userId, $new);
 
         $this->credentials->updatePasswordHash($userId, $this->hash->make($new));
+
+        // Un secret changé déconnecte les téléphones : celui qui l'aurait volé
+        // ne doit pas garder l'accès par un jeton obtenu avec l'ancien.
+        $this->mobileSessions?->revokeAllFor($userId);
     }
 
     /**
@@ -105,6 +111,7 @@ final class AccountService
         }
 
         $this->credentials->updateSecretCodeHash($userId, $this->hash->make($normalized));
+        $this->mobileSessions?->revokeAllFor($userId);
     }
 
     /**

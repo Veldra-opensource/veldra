@@ -157,6 +157,15 @@ return static function (TestRunner $test): void {
     );
     $test->same('session expirée : 401', 401, $appel('GET', '/api/mobile/v1/moi', [], (string) $autre)->status());
 
+    // Changer de mot de passe déconnecte les téléphones.
+    $troisieme = (string) ($json($appel('POST', '/api/mobile/v1/connexion', [
+        'username' => $username, 'password' => 'Phrase de passe 42', 'secret_code' => '01234567',
+    ]))['token'] ?? '');
+    $test->same('nouvelle session valide', 200, $appel('GET', '/api/mobile/v1/moi', [], $troisieme)->status());
+    $container->make(\AtlasTorrent\Services\AccountService::class)
+        ->changePassword($userId, 'Phrase de passe 42', 'Nouvelle phrase solide 2026 !');
+    $test->same('mot de passe changé : les sessions mobiles tombent', 401, $appel('GET', '/api/mobile/v1/moi', [], $troisieme)->status());
+
     // --- Blocage après trop d'échecs -----------------------------------------
     $max = $container->make(\AtlasTorrent\Services\LoginThrottle::class)->maxAttempts();
     $statut = 0;
@@ -169,7 +178,7 @@ return static function (TestRunner $test): void {
 
     $test->same('trop d’échecs : 429', 429, $statut);
     $test->same('bloqué même avec les bons facteurs', 429, $appel('POST', '/api/mobile/v1/connexion', [
-        'username' => $username, 'password' => 'Phrase de passe 42', 'secret_code' => '01234567',
+        'username' => $username, 'password' => 'Nouvelle phrase solide 2026 !', 'secret_code' => '01234567',
     ])->status());
 
     // --- Nettoyage -----------------------------------------------------------
