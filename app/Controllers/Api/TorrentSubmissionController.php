@@ -58,10 +58,9 @@ final class TorrentSubmissionController
 
         $publication = $this->eligibility->check($userId);
 
-        // Le staff publie avec n'importe lequel de ses jetons : la portée
-        // protège les comptes ordinaires d'un outil tiers trop entreprenant,
-        // elle n'a pas à bloquer l'équipe du site.
-        if (!$publication['role']['staff'] && !$this->context->hasScope(ApiTokenService::SCOPE_UPLOAD)) {
+        // La portée vaut pour tous les comptes, staff compris : un jeton du
+        // staff est le plus puissant de tous, c'est le dernier à dispenser.
+        if (!$this->context->hasScope(ApiTokenService::SCOPE_UPLOAD)) {
             return new JsonResponse([
                 'error' => 'portee_insuffisante',
                 'scope' => ApiTokenService::SCOPE_UPLOAD,

@@ -259,10 +259,16 @@ return static function (TestRunner $test): void {
         $test->same('jeton sans portée upload : 403', 403, $refus->status());
         $test->same('jeton sans portée upload : code explicite', 'portee_insuffisante', $corps($refus)['error'] ?? null);
 
-        // Le staff n'est jamais bloqué par la portée : un ancien jeton du
-        // propriétaire publie (ici 422, faute de fichier, donc la demande passe).
-        $staff = $publier($proprietaire, []);
-        $test->same('staff sans portée : la demande est examinée', 'champs_invalides', $corps($staff)['error'] ?? null);
+        // La portée vaut aussi pour le staff : un jeton du propriétaire sans
+        // la portée ne publie pas.
+        $test->same('staff sans portée : refusé aussi', 'portee_insuffisante', $corps($publier($proprietaire, []))['error'] ?? null);
+
+        // La migration 0122 rend la portée aux jetons existants du staff, et à eux seuls.
+        $ancienStaff = $tokens->create($proprietaire, 'Ancien jeton staff');
+        $ancienMembre = $tokens->create($nouveau, 'Ancien jeton membre');
+        (require dirname(__DIR__, 2) . '/database/migrations/0122_grant_upload_scope_to_staff_tokens.php')->up($connection);
+        $test->same('migration : jeton staff existant autorisé', ['upload'], $tokens->resolve($ancienStaff['token'])['scopes'] ?? null);
+        $test->same('migration : jeton non staff inchangé', [], $tokens->resolve($ancienMembre['token'])['scopes'] ?? null);
 
         $vide = $publier($membre, ['upload']);
         $test->same('jeton avec portée : la demande est examinée (422 sans fichier)', 422, $vide->status());
@@ -303,9 +309,7 @@ return static function (TestRunner $test): void {
         $test->same('/moi : jeton sans portée signalé', false, $corps($container->make(V1Controller::class)->me())['token_can_upload'] ?? null);
 
         $container->make(ApiContext::class)->bind($proprietaire, []);
-        $moiStaff = $corps($container->make(V1Controller::class)->me());
-        $test->same('/moi staff : jeton sans portée accepté', true, $moiStaff['token_can_upload'] ?? null);
-        $test->same('/moi staff : grade staff', true, $moiStaff['role']['staff'] ?? null);
+        $test->same('/moi staff : grade staff', true, $corps($container->make(V1Controller::class)->me())['role']['staff'] ?? null);
 
         $container->make(ApiContext::class)->bind($nouveau, []);
         $moiNouveau = $corps($container->make(V1Controller::class)->me());
