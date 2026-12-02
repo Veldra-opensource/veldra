@@ -936,6 +936,11 @@ a.team-tag:hover {
     gap: var(--space-3);
 }
 
+/* Les décisions récentes se détachent de la file au-dessus. */
+.queue__recent {
+    margin-top: var(--space-6);
+}
+
 .queue__head-left {
     display: flex;
     align-items: flex-start;

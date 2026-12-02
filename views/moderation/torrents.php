@@ -156,7 +156,7 @@ $SEED_LABELS = [
     ]) ?>
 <?php endif; ?>
 <?php if ($recent !== []) : ?>
-    <section class="card">
+    <section class="card queue__recent">
         <h3 class="settings__section">Dernières décisions</h3>
         <ul class="hub__recent">
             <?php foreach ($recent as $entry) : ?>
