@@ -2274,7 +2274,7 @@ class WheelAnimation {
         this.onComplete = onComplete ?? null;
         this.segment = data.segment;
         this.multiplier = data.multiplier;
-        this.multipliers = [0, 1, 1.5, 2, 0, 1, 1.5, 3];
+        this.multipliers = [0, 1, 1.5, 2, 0, 1, 1.5, 2.5];
         const segAngle = (Math.PI * 2) / 8;
         const targetAngle = this.segment * segAngle + segAngle / 2;
         const spins = 4 + Math.random() * 2;
@@ -2303,7 +2303,7 @@ class WheelAnimation {
         ctx.save();
         ctx.translate(this.cx, this.cy);
 
-        const multipliers = [0, 1, 1.5, 2, 0, 1, 1.5, 3];
+        const multipliers = [0, 1, 1.5, 2, 0, 1, 1.5, 2.5];
         const segAngle = (Math.PI * 2) / 8;
         const colors = ['#c0202a', '#3a3a4a', '#d4a040', '#50b050', '#c0202a', '#3a3a4a', '#d4a040', '#50b050'];
 

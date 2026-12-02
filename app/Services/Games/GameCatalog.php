@@ -265,8 +265,8 @@ final class GameCatalog
                 'id' => self::DICE,
                 'name' => 'Dés',
                 'icon' => 'dice',
-                'description' => 'Deux dés de 1 à 6. Pariez sur la somme (2 à 12) '
-                    . 'et décrochez 7× votre mise.',
+                'description' => 'Deux dés de 1 à 6. Pariez sur la somme (2 à 12) : '
+                    . 'plus elle est rare, plus elle paie (de 5,5× à 33×).',
                 'cost' => $this->diceCost(),
                 'category' => self::CAT_DICE,
             ],
@@ -320,7 +320,7 @@ final class GameCatalog
                 'name' => 'Scratch Card',
                 'icon' => 'scratch',
                 'description' => 'Grattez 9 symboles. Trois identiques sur une ligne '
-                    . 'et vous décrochez 5× votre mise.',
+                    . 'et vous décrochez 4,5× votre mise.',
                 'cost' => $this->scratchCost(),
                 'category' => self::CAT_ARCADE,
             ],
@@ -337,7 +337,7 @@ final class GameCatalog
                 'id' => self::WHEEL,
                 'name' => 'Wheel of Fortune',
                 'icon' => 'wheel',
-                'description' => 'Une roue, 8 segments. Du zéro au ×3, '
+                'description' => 'Une roue, 8 segments. Du zéro au ×2,5, '
                     . 'tout est affaire de chance.',
                 'cost' => $this->wheelCost(),
                 'category' => self::CAT_ARCADE,
@@ -356,7 +356,7 @@ final class GameCatalog
                 'name' => 'Keno',
                 'icon' => 'keno',
                 'description' => 'Choisissez 5 numéros parmi 40. 20 sont tirés. '
-                    . '5/5 rapporte 50× la mise.',
+                    . '5/5 rapporte 10× la mise.',
                 'cost' => $this->kenoCost(),
                 'category' => self::CAT_CASINO,
             ],

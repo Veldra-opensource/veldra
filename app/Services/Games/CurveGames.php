@@ -60,7 +60,8 @@ trait CurveGames
      */
     private function wheel(int $userId, string $game, int $cost): array
     {
-        $multipliers = [0, 1, 1.5, 2, 0, 1, 1.5, 3];
+        // ×2,5 au lieu de ×3 sur le dernier segment : retour de 94 % au lieu de 97 %.
+        $multipliers = [0, 1, 1.5, 2, 0, 1, 1.5, 2.5];
 
         // Pondération : les petits multiplicateurs sont plus probables
         $weights = [3, 2, 2, 1.5, 3, 2, 2, 1];

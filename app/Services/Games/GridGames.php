@@ -12,6 +12,12 @@ namespace AtlasTorrent\Services\Games;
  */
 trait GridGames
 {
+    /** Gain du keno selon le nombre de numéros trouvés (0 à 5). */
+    public const KENO_PAYOUTS = [0, 0, 0, 1, 2.5, 10];
+
+    /** Contenu des 12 coffres de Lucky Boxes. */
+    public const LUCKY_BOXES = [0, 0, 0, 0, 0, 0, 0, 0.2, 0.3, 0.5, 0.7, 2];
+
     /**
      * Machine à sous : 3 rouleaux × 6 symboles.
      * 3 identiques : 6×. 2 identiques : 0,3×.
@@ -114,7 +120,7 @@ trait GridGames
         $message = "Scratch : ";
 
         if ($winLine !== null) {
-            $reward = (int) round($cost * 5);
+            $reward = (int) floor($cost * 4.5);
             $gagne = true;
             $sym = $symboles[$grid[$winLine[0]]];
             $message .= "3× {$sym} — gagné !";
@@ -131,7 +137,10 @@ trait GridGames
      * Keno : le membre choisit 5 numéros parmi 40 (séparés par des virgules).
      * 20 numéros sont tirés. Gain selon le nombre de correspondances.
      *
-     * 0/5 : 0×, 1/5 : 0×, 2/5 : 0,5×, 3/5 : 2×, 4/5 : 10×, 5/5 : 50×.
+     * 0-2/5 : 0×, 3/5 : 1×, 4/5 : 2,5×, 5/5 : 10× — retour de 93 %.
+     *
+     * Avec 20 numéros tirés sur 40, chaque numéro sort une fois sur deux :
+     * l'ancien barème (0,5× dès 2/5, 50× à 5/5) rendait 3,4 fois la mise.
      */
     private function keno(int $userId, string $game, int $cost, string $choice): array
     {
@@ -161,8 +170,7 @@ trait GridGames
             }
         }
 
-        $multipliers = [0, 0, 0.5, 2, 10, 50];
-        $multiplier = $multipliers[$matches] ?? 0;
+        $multiplier = self::KENO_PAYOUTS[$matches] ?? 0;
         $reward = (int) round($cost * $multiplier);
         $gagne = $reward > 0;
 
@@ -177,14 +185,16 @@ trait GridGames
     }
     /**
      * Lucky Boxes : 3 coffres parmi 12 s'ouvrent. Chaque coffre contient
-     * soit des points, soit rien. Multiplicateurs possibles : 0, 0, 0, 0.5,
-     * 0.5, 1, 1, 1.5, 2, 3, 5, 10.
+     * soit des points, soit rien. Multiplicateurs possibles : sept coffres
+     * vides, puis 0,2, 0,3, 0,5, 0,7 et 2 — retour de 92 %.
+     *
+     * L'ancien contenu (somme moyenne ×6) rendait six fois la mise.
      *
      * On tire 3 coffres au hasard (sans remise), on somme les multiplicateurs.
      */
     private function luckyBoxes(int $userId, string $game, int $cost): array
     {
-        $allMultipliers = [0, 0, 0, 0.5, 0.5, 1, 1, 1.5, 2, 3, 5, 10];
+        $allMultipliers = self::LUCKY_BOXES;
 
         // Tirer 3 coffres sans remise
         $indices = range(0, 11);
@@ -240,11 +250,12 @@ trait GridGames
         // Toutes les paires sont toujours trouvées (le jeu garantit la complétion)
         $allFound = $attempts <= $maxAttempts;
 
-        // Multiplicateur : 6 tentatives = ×3, 15 tentatives = ×1
-        $multiplier = round(3.0 - ($attempts - $minAttempts) / ($maxAttempts - $minAttempts) * 2.0, 2);
-        $multiplier = max(1.0, $multiplier);
+        // Multiplicateur : 6 tentatives = ×1,85, 15 tentatives = ×0. Avant,
+        // il ne descendait jamais sous ×1 : chaque partie était gagnante
+        // (retour moyen ×2). Désormais le retour moyen est de 92,5 %.
+        $multiplier = round(1.85 * ($maxAttempts - $attempts) / ($maxAttempts - $minAttempts), 2);
 
-        $reward = (int) round($cost * $multiplier);
+        $reward = (int) floor($cost * $multiplier);
         $gagne = $reward > $cost;
 
         return $this->settle(

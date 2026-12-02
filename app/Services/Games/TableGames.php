@@ -34,7 +34,19 @@ trait TableGames
         );
     }
     /**
-     * Dés : deux dés de 1 à 6. Parier sur la somme (2-12). Gain 7× la mise.
+     * Gain des dés selon la somme visée : environ 0,92 × 36 ÷ combinaisons.
+     *
+     * Un gain unique de 7× pour toutes les sommes rendait le 7 (6 chances
+     * sur 36) rentable : 7 × 6/36 = 117 % de retour, des points à l'infini.
+     * Chaque somme rapporte désormais selon sa rareté, pour un retour de 92 %.
+     */
+    public const DICE_PAYOUTS = [
+        2 => 33, 3 => 16.5, 4 => 11, 5 => 8.25, 6 => 6.6, 7 => 5.5,
+        8 => 6.6, 9 => 8.25, 10 => 11, 11 => 16.5, 12 => 33,
+    ];
+
+    /**
+     * Dés : deux dés de 1 à 6. Parier sur la somme (2-12), gain selon sa rareté.
      */
     private function dice(int $userId, string $game, int $cost, string $choice): array
     {
@@ -48,7 +60,7 @@ trait TableGames
         $die2 = random_int(1, 6);
         $somme = $die1 + $die2;
         $gagne = $somme === $choix;
-        $reward = $gagne ? (int) round($cost * 7) : 0;
+        $reward = $gagne ? (int) floor($cost * self::DICE_PAYOUTS[$choix]) : 0;
 
         return $this->settle(
             $userId, $game, $cost, $reward, $gagne,
@@ -225,8 +237,11 @@ trait TableGames
             $winChance = $threshold / 100;
         }
 
-        $multiplier = round(0.99 / max(0.01, $winChance), 2);
-        $reward = $gagne ? (int) round($cost * $multiplier) : 0;
+        // 0,95 et arrondi à l'inférieur : avec 0,99 et un arrondi au plus
+        // proche, le pari à 50 % rendait plus qu'il ne coûtait (bornes
+        // incluses et centimes arrondis vers le haut).
+        $multiplier = floor(0.95 / max(0.01, $winChance) * 100) / 100;
+        $reward = $gagne ? (int) floor($cost * $multiplier) : 0;
 
         return $this->settle(
             $userId, $game, $cost, $reward, $gagne,

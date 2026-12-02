@@ -85,7 +85,7 @@ declare(strict_types=1);
                 <?php endfor; ?>
             </div>
             <input type="hidden" name="choice" data-keno-input>
-            <p class="games__hint">Choisissez 5 numéros. 20 sont tirés. 5/5 rapporte 50× la mise.</p>
+            <p class="games__hint">Choisissez 5 numéros. 20 sont tirés. 5/5 rapporte 10× la mise.</p>
             <button class="button button--primary" type="submit" disabled data-keno-submit>Tirer (<?= e($costs['keno'] ?? 20) ?> pts)</button>
         </form>
     </div>
