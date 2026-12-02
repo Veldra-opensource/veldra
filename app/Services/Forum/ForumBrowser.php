@@ -272,7 +272,7 @@ final class ForumBrowser
         return max(1, (int) $this->config->get('site.pagination.forum_topics', 30));
     }
 
-    private function postPerPage(): int
+    public function postPerPage(): int
     {
         return max(1, (int) $this->config->get('site.pagination.forum_posts', 20));
     }

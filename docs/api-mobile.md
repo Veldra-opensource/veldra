@@ -63,7 +63,89 @@ anti-flood, 500 caractères, mentions.
 | POST | `/chat/messages/{id}/signaler` | `reason` |
 | POST | `/chat/membres/{id}/silence` | `hours` (modérateurs) |
 
-## Réglages (administration → paramètres, groupe « mobile »)
+## Accueil, catalogue, favoris
+
+Permissions identiques au site : `torrent.view` pour lire, `torrent.comment`
+pour commenter, `torrent.download` pour le `.torrent`.
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/accueil` | Dernières sorties, exclusivités, messages non lus, 5 dernières conversations |
+| GET | `/torrents` | Recherche : `q`, `categorie`, `freeleech=1`, `exclusif=1`, `tri`, `seedeurs_min`, `page` |
+| GET | `/torrents/{id}` | Fiche : description (`description_html`), attributs, fichiers, captures, commentaires (`page`) |
+| POST | `/torrents/{id}/favori` | Ajoute ou retire des favoris (`favorite` dit l'état final) |
+| POST | `/torrents/{id}/commentaires` | `content` |
+| GET | `/torrents/{id}/fichier` | Le `.torrent` avec la clé du membre |
+| GET | `/captures/{fichier}` | Capture ou affiche (WebP), avec le jeton |
+| GET | `/favoris` | Favoris paginés |
+
+Les champs `*_html` contiennent le HTML que le site affiche déjà, produit et
+assaini par ses moteurs de rendu.
+
+## Messagerie privée
+
+Permission `message.send`. Même limite d'envoi que le site, compteur partagé.
+
+| Méthode | Route | Paramètres |
+|---|---|---|
+| GET | `/messages` | `page`, `archives=1` |
+| POST | `/messages` | `recipients` (pseudos séparés par des virgules), `subject`, `content` |
+| GET | `/messages/{id}` | `page` (par défaut la dernière) ; marque le fil comme lu |
+| POST | `/messages/{id}/repondre` | `content` |
+
+## Forum
+
+Permissions `forum.view`, `forum.reply`, `forum.create_topic`. La modération
+reste sur le site.
+
+| Méthode | Route | Paramètres |
+|---|---|---|
+| GET | `/forum` | — |
+| GET | `/forum/{slug}` | `page` |
+| POST | `/forum/{slug}/sujets` | `title`, `content` |
+| GET | `/forum/sujets/{id}` | `page` (`0` = dernière page) |
+| POST | `/forum/sujets/{id}/repondre` | `content` |
+| POST | `/forum/sujets/{id}/messages/{postId}/aime` | — |
+
+## Mini-jeux et bonus mobile
+
+| Méthode | Route | Paramètres |
+|---|---|---|
+| GET | `/jeux` | Catalogue, solde, bonus mobile, parties Mines/Tower en cours |
+| POST | `/jeux/jouer` | `game`, `choice` (mêmes valeurs que sur le site) |
+| POST | `/jeux/{mines,tower}/reveler` | `game_id`, `position` |
+| POST | `/jeux/{mines,tower}/encaisser` | `game_id` |
+
+Une partie refusée (solde, choix invalide, suspension) répond `422` avec
+`ok: false` et le message du site.
+
+**Bonus mobile — seconde chance.** Quand une partie instantanée jouée par
+l'application est entièrement perdue (gain nul), le serveur la rejoue une
+seule fois avec une probabilité b. Le second tirage est définitif, et rien
+n'est débité deux fois : la première partie est abandonnée avant tout
+mouvement de points. La réponse porte alors `data.mobile_second_chance: true`.
+
+- Effet pour une chance de gain p : p' = p + (1 − p) × b × p.
+- b vaut `games.mobile_second_chance_percent` % (10 % par défaut, 50 % au
+  plus), **plafonné jeu par jeu** pour que le retour théorique, bonus compris,
+  reste sous 97 % : RTP_max × (1 + b) ≤ 0,97 (table `MobileGameBonus::WORST_RTP`).
+  Pile ou face reçoit ainsi 5 % (50 % → 51,25 % de gain), la machine à sous
+  10 %. `GET /jeux` donne la valeur effective de chaque jeu (`mobile_bonus.per_game`).
+- Sans seconde chance : les jeux où le joueur choisit son multiplicateur
+  (crash, limbo, dice over/under), ceux dont le RTP est déjà proche ou
+  au-dessus de 100 %, le jackpot (cagnotte commune) et les parties en
+  plusieurs coups (mines, tower).
+- Le bonus est décidé par le serveur (`MobileGameBonus`, `GameService::play(…, mobile: true)`)
+  d'après la seule authentification par session mobile. L'application ne
+  transmet aucune probabilité ; la modifier ne change rien.
+
+## Réglages (administration → paramètres)
+
+| Clé | Défaut | Effet |
+|---|---|---|
+| `games.mobile_second_chance_percent` | 10 | Bonus de seconde chance des jeux joués depuis l'application (0 à 50, plafonné par jeu) |
+
+Groupe « mobile » :
 
 | Clé | Défaut | Effet |
 |---|---|---|

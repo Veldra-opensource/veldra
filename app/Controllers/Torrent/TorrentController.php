@@ -30,7 +30,7 @@ use AtlasTorrent\Support\TorrentRequestFilters;
  */
 final class TorrentController extends Controller
 {
-    private const RULES_COMMENT = 'required|string|min:2|max:20000';
+    public const RULES_COMMENT = 'required|string|min:2|max:20000';
 
     /** Présentations acceptées, la première faisant office de défaut. */
     private const VIEWS = ['cartes', 'liste', 'galerie'];

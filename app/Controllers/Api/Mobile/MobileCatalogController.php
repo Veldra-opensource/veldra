@@ -1,0 +1,161 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AtlasTorrent\Controllers\Api\Mobile;
+
+use AtlasTorrent\Controllers\Torrent\TorrentController;
+use AtlasTorrent\Controllers\Torrent\TorrentScreenshotController;
+use AtlasTorrent\Core\Exceptions\NotFoundException;
+use AtlasTorrent\Core\Http\JsonResponse;
+use AtlasTorrent\Core\Http\Request;
+use AtlasTorrent\Core\Http\Response;
+use AtlasTorrent\Core\Validation\Validator;
+use AtlasTorrent\Repositories\UserRepository;
+use AtlasTorrent\Services\DownloadGuard;
+use AtlasTorrent\Services\Messages\MessageInboxService;
+use AtlasTorrent\Services\Mobile\MobileGuard;
+use AtlasTorrent\Services\Mobile\MobilePresenter;
+use AtlasTorrent\Services\Torrent\TorrentActionService;
+use AtlasTorrent\Services\Torrent\TorrentBrowser;
+use AtlasTorrent\Support\TorrentRequestFilters;
+
+/**
+ * Accueil, catalogue, fiches et favoris, côté application mobile.
+ *
+ * Les données viennent des mêmes services que les pages du site, avec les
+ * mêmes permissions (`torrent.view`, `torrent.comment`, `torrent.download`).
+ */
+final class MobileCatalogController
+{
+    public function __construct(
+        private readonly MobileGuard $guard,
+        private readonly MobilePresenter $present,
+        private readonly TorrentBrowser $browser,
+        private readonly TorrentActionService $actions,
+        private readonly MessageInboxService $inbox,
+        private readonly DownloadGuard $downloadGuard,
+        private readonly UserRepository $users,
+        private readonly TorrentScreenshotController $screenshots,
+    ) {
+    }
+
+    /**
+     * Accueil : dernières sorties, exclusivités et messages non lus.
+     */
+    public function home(): Response
+    {
+        $userId = $this->guard->require('torrent.view');
+        $home = $this->browser->home($userId);
+        $boite = $this->guard->can('message.send') ? $this->inbox->inbox($userId, 1, 1) : null;
+
+        return new JsonResponse([
+            'latest' => $this->present->torrents($home['latest'] ?? []),
+            'exclusives' => $this->present->torrents($home['exclusives'] ?? []),
+            'unread_messages' => $boite === null ? 0 : $this->inbox->unreadCount($userId),
+            'conversations' => $boite === null ? [] : array_map(
+                $this->present->conversation(...),
+                array_slice([...$boite['direct']['items'], ...$boite['group']['items']], 0, 5),
+            ),
+        ]);
+    }
+
+    public function torrents(Request $request): Response
+    {
+        $userId = $this->guard->require('torrent.view');
+
+        $listing = $this->browser->index(
+            max(1, (int) $request->query('page', 1)),
+            $userId,
+            trim((string) $request->string('q')),
+            $request->filled('categorie') ? (string) $request->string('categorie') : null,
+            $request->string('freeleech') === '1',
+            (string) $request->string('tri', 'recent'),
+            $request->string('exclusif') === '1',
+            [],
+            TorrentRequestFilters::advancedFilters([
+                'seedeurs_min' => (string) $request->string('seedeurs_min'),
+            ]),
+        );
+
+        return new JsonResponse([
+            'items' => $this->present->torrents($listing['items'] ?? []),
+            'page' => (int) ($listing['page'] ?? 1),
+            'pages' => (int) ($listing['pages'] ?? 1),
+            'total' => (int) ($listing['total'] ?? 0),
+        ]);
+    }
+
+    public function torrent(Request $request): Response
+    {
+        $userId = $this->guard->require('torrent.view');
+        $detail = $this->browser->show((int) $request->route('id'), max(1, (int) $request->query('page', 1)), $userId);
+
+        return new JsonResponse([
+            'torrent' => $this->present->torrentDetail($detail),
+            'can_comment' => $this->guard->can('torrent.comment'),
+            'can_download' => $this->guard->can('torrent.download'),
+        ]);
+    }
+
+    public function favorite(Request $request): Response
+    {
+        $userId = $this->guard->require('torrent.view');
+
+        return new JsonResponse([
+            'favorite' => $this->actions->toggleFavorite((int) $request->route('id'), $userId),
+        ]);
+    }
+
+    public function favorites(Request $request): Response
+    {
+        $userId = $this->guard->require('torrent.view');
+        $listing = $this->browser->favorites($userId, max(1, (int) $request->query('page', 1)));
+
+        return new JsonResponse([
+            'items' => $this->present->torrents($listing['items'] ?? []),
+            'page' => (int) ($listing['page'] ?? 1),
+            'pages' => (int) ($listing['pages'] ?? 1),
+            'total' => (int) ($listing['total'] ?? 0),
+        ]);
+    }
+
+    public function comment(Request $request): Response
+    {
+        $userId = $this->guard->require('torrent.comment');
+        $data = Validator::make($request->all(), ['content' => TorrentController::RULES_COMMENT])->validate();
+
+        return new JsonResponse([
+            'id' => $this->actions->comment((int) $request->route('id'), $userId, (string) $data['content']),
+        ]);
+    }
+
+    /**
+     * Le `.torrent`, avec la clé du membre : même contrôle que sur le site.
+     */
+    public function download(Request $request): Response
+    {
+        $userId = $this->guard->require('torrent.download');
+        $user = $this->users->findById($userId) ?? throw new NotFoundException('Compte introuvable.');
+        $this->downloadGuard->assertAllowed($user);
+
+        $metainfo = $this->actions->metainfo((int) $request->route('id'), $userId);
+
+        return new Response($metainfo['content'], 200, [
+            'Content-Type' => 'application/x-bittorrent',
+            'Content-Disposition' => 'attachment; filename="'
+                . str_replace(['"', "\r", "\n"], '', $metainfo['filename']) . '"',
+        ]);
+    }
+
+    /**
+     * Captures et affiches : le site les sert derrière la session, l'application
+     * les obtient avec son jeton.
+     */
+    public function screenshot(Request $request): Response
+    {
+        $this->guard->require('torrent.view');
+
+        return $this->screenshots->show($request);
+    }
+}

@@ -38,6 +38,9 @@ final class GameService
     use SocialGames;
     public const REASON_GAME = 'game';
 
+    /** Probabilité de seconde chance pour la partie en cours (0 hors mobile). */
+    private int $secondChancePercent = 0;
+
     public function __construct(
         private readonly Connection $connection,
         private readonly GameCatalog $catalog,
@@ -81,7 +84,7 @@ final class GameService
      *
      * @return PlayResult
      */
-    public function play(int $userId, string $game, string $choice = ''): array
+    public function play(int $userId, string $game, string $choice = '', bool $mobile = false): array
     {
         if (!$this->catalog->enabled()) {
             return $this->refus('Les mini-jeux sont désactivés.', $game);
@@ -99,6 +102,33 @@ final class GameService
             return $this->refus($blocked, $game);
         }
 
+        // Bonus mobile (MobileGameBonus) : décidé ici, d'après le canal
+        // authentifié par le contrôleur, jamais d'après la requête.
+        $bonus = new MobileGameBonus($this->settings);
+        $this->secondChancePercent = $mobile ? $bonus->percentFor($game) : 0;
+
+        try {
+            return $this->dispatch($userId, $game, $cost, $choice);
+        } catch (SecondChanceRequested) {
+            $this->secondChancePercent = 0;
+            $resultat = $this->dispatch($userId, $game, $cost, $choice);
+
+            if ($resultat['ok']) {
+                $resultat['data']['mobile_second_chance'] = true;
+                $resultat['message'] = 'Seconde chance mobile ! ' . $resultat['message'];
+            }
+
+            return $resultat;
+        } finally {
+            $this->secondChancePercent = 0;
+        }
+    }
+
+    /**
+     * @return PlayResult
+     */
+    private function dispatch(int $userId, string $game, int $cost, string $choice): array
+    {
         return match ($game) {
             GameCatalog::COINFLIP => $this->coinflip($userId, $game, $cost, $choice),
             GameCatalog::DICE => $this->dice($userId, $game, $cost, $choice),
@@ -129,6 +159,55 @@ final class GameService
             GameCatalog::TOURNAMENT => $this->tournament($userId, $game, $cost),
             default => $this->refus('Jeu inconnu.', $game),
         };
+    }
+
+    /**
+     * Parties interactives en cours (Mines, Tower), pour les reprendre.
+     *
+     * Rien de ce qui reste caché n'est renvoyé : ni la position des mines, ni
+     * celle des pièges.
+     *
+     * @return array{mines: array<string, mixed>|null, tower: array<string, mixed>|null}
+     */
+    public function activeGames(int $userId): array
+    {
+        $mines = null;
+        $minesId = $this->games->activeMinesGameId($userId);
+        $partie = $minesId === null ? null : $this->games->findMinesGame((int) $minesId);
+
+        if ($partie !== null) {
+            $mines = [
+                'game_id' => (int) $partie['id'],
+                'level' => (int) $partie['level'],
+                'grid_size' => (int) $partie['grid_size'],
+                'mine_count' => (int) $partie['mine_count'],
+                'total_cells' => (int) $partie['grid_size'] ** 2,
+                'revealed' => array_map('intval', (array) json_decode((string) $partie['revealed'], true)),
+                'multiplier' => (float) $partie['multiplier'],
+                'cost' => (int) $partie['cost'],
+                'status' => 'active',
+            ];
+        }
+
+        $tower = null;
+        $towerId = $this->games->activeTowerGameId($userId);
+        $partie = $towerId === null ? null : $this->games->findTowerGame((int) $towerId);
+
+        if ($partie !== null) {
+            $tower = [
+                'game_id' => (int) $partie['id'],
+                'level' => (int) $partie['level'],
+                'tiles' => (int) $partie['tiles'],
+                'traps' => (int) $partie['traps'],
+                'floors' => 8,
+                'current_floor' => (int) $partie['current_floor'],
+                'multiplier' => (float) $partie['multiplier'],
+                'cost' => (int) $partie['cost'],
+                'status' => 'active',
+            ];
+        }
+
+        return ['mines' => $mines, 'tower' => $tower];
     }
 
     /**
@@ -175,6 +254,12 @@ final class GameService
         string $message = '',
         array $data = [],
     ): array {
+        // Seconde chance mobile : uniquement sur une perte sèche, et avant
+        // toute écriture — la partie abandonnée ne coûte rien.
+        if (!$gagne && $reward === 0 && (new MobileGameBonus($this->settings))->grantsSecondChance($this->secondChancePercent)) {
+            throw new SecondChanceRequested();
+        }
+
         $result = $this->connection->transaction(function () use ($userId, $game, $cost, $reward): int {
             $solde = $this->ledger->lockBalance($userId);
 
