@@ -23,14 +23,14 @@ use AtlasTorrent\Services\Messages\MessageService;
  */
 final class MessageController extends Controller
 {
-    private const RULES_CONTENT = 'required|string|min:1|max:20000';
-    private const RULES_SUBJECT = 'nullable|string|max:190';
+    public const RULES_CONTENT = 'required|string|min:1|max:20000';
+    public const RULES_SUBJECT = 'nullable|string|max:190';
 
     /** Fenêtre de limitation de l'envoi, en secondes. */
-    private const SEND_WINDOW = 600;
+    public const SEND_WINDOW = 600;
 
     /** Nombre maximal d'envois par fenêtre et par compte. */
-    private const SEND_MAX = 30;
+    public const SEND_MAX = 30;
 
     public function __construct(
         View $view,

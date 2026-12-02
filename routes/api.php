@@ -7,7 +7,11 @@ use AtlasTorrent\Controllers\Api\TorrentSubmissionController;
 use AtlasTorrent\Controllers\Api\V1Controller;
 use AtlasTorrent\Core\Routing\Router;
 use AtlasTorrent\Controllers\Api\Mobile\MobileAuthController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileCatalogController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileChatController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileForumController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileGameController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileMessageController;
 use AtlasTorrent\Middleware\AuthenticateApiToken;
 use AtlasTorrent\Middleware\AuthenticateMobileSession;
 
@@ -73,5 +77,40 @@ $router->group(
             ->setName('api.mobile.chat.report');
         $router->post('/chat/membres/{userId:\d+}/silence', [MobileChatController::class, 'mute'])
             ->setName('api.mobile.chat.mute');
+
+        $router->get('/accueil', [MobileCatalogController::class, 'home'])->setName('api.mobile.home');
+        $router->get('/torrents', [MobileCatalogController::class, 'torrents'])->setName('api.mobile.torrents');
+        $router->get('/torrents/{id:\d+}', [MobileCatalogController::class, 'torrent'])->setName('api.mobile.torrent');
+        $router->post('/torrents/{id:\d+}/favori', [MobileCatalogController::class, 'favorite'])
+            ->setName('api.mobile.torrent.favorite');
+        $router->post('/torrents/{id:\d+}/commentaires', [MobileCatalogController::class, 'comment'])
+            ->setName('api.mobile.torrent.comment');
+        $router->get('/torrents/{id:\d+}/fichier', [MobileCatalogController::class, 'download'])
+            ->setName('api.mobile.torrent.download');
+        $router->get('/captures/{file}', [MobileCatalogController::class, 'screenshot'])->setName('api.mobile.screenshot');
+        $router->get('/favoris', [MobileCatalogController::class, 'favorites'])->setName('api.mobile.favorites');
+
+        $router->get('/messages', [MobileMessageController::class, 'index'])->setName('api.mobile.messages');
+        $router->post('/messages', [MobileMessageController::class, 'store'])->setName('api.mobile.messages.store');
+        $router->get('/messages/{id:\d+}', [MobileMessageController::class, 'show'])->setName('api.mobile.messages.show');
+        $router->post('/messages/{id:\d+}/repondre', [MobileMessageController::class, 'reply'])
+            ->setName('api.mobile.messages.reply');
+
+        $router->get('/forum', [MobileForumController::class, 'index'])->setName('api.mobile.forum');
+        $router->get('/forum/sujets/{id:\d+}', [MobileForumController::class, 'topic'])->setName('api.mobile.forum.topic');
+        $router->post('/forum/sujets/{id:\d+}/repondre', [MobileForumController::class, 'reply'])
+            ->setName('api.mobile.forum.reply');
+        $router->post('/forum/sujets/{id:\d+}/messages/{postId:\d+}/aime', [MobileForumController::class, 'like'])
+            ->setName('api.mobile.forum.like');
+        $router->get('/forum/{slug:[a-z0-9-]+}', [MobileForumController::class, 'forum'])->setName('api.mobile.forum.show');
+        $router->post('/forum/{slug:[a-z0-9-]+}/sujets', [MobileForumController::class, 'store'])
+            ->setName('api.mobile.forum.store');
+
+        $router->get('/jeux', [MobileGameController::class, 'index'])->setName('api.mobile.games');
+        $router->post('/jeux/jouer', [MobileGameController::class, 'play'])->setName('api.mobile.games.play');
+        $router->post('/jeux/{game:mines|tower}/reveler', [MobileGameController::class, 'reveal'])
+            ->setName('api.mobile.games.reveal');
+        $router->post('/jeux/{game:mines|tower}/encaisser', [MobileGameController::class, 'cashout'])
+            ->setName('api.mobile.games.cashout');
     },
 );

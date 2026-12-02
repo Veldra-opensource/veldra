@@ -140,6 +140,131 @@ return static function (TestRunner $test): void {
         $connection->execute('DELETE FROM `chat_messages` WHERE `user_id` = :u', ['u' => $userId]);
     }
 
+    // --- Accueil, catalogue, favoris ----------------------------------------
+    $accueil = $appel('GET', '/api/mobile/v1/accueil', [], $jeton);
+    $test->same('accueil : 200', 200, $accueil->status());
+    $test->assert('accueil : dernières sorties', is_array($json($accueil)['latest'] ?? null));
+    $test->assert('accueil : compteur de messages', is_int($json($accueil)['unread_messages'] ?? null));
+
+    $catalogue = $json($appel('GET', '/api/mobile/v1/torrents', [], $jeton));
+    $test->assert('catalogue : liste paginée', isset($catalogue['items'], $catalogue['pages']));
+    $premier = (int) ($catalogue['items'][0]['id'] ?? 0);
+
+    if ($premier > 0) {
+        $fiche = $json($appel('GET', '/api/mobile/v1/torrents/' . $premier, [], $jeton));
+        $test->same('fiche : bon torrent', $premier, $fiche['torrent']['id'] ?? null);
+        $test->assert('fiche : description et fichiers', isset($fiche['torrent']['description_html'], $fiche['torrent']['files']));
+        $test->assert('fiche : aucune colonne brute (info_hash)', !isset($fiche['torrent']['info_hash']));
+
+        $favori = $json($appel('POST', '/api/mobile/v1/torrents/' . $premier . '/favori', [], $jeton));
+        $test->same('favori : ajouté', true, $favori['favorite'] ?? null);
+        $favoris = $json($appel('GET', '/api/mobile/v1/favoris', [], $jeton));
+        $test->same('favoris : le torrent y figure', [$premier], array_column($favoris['items'] ?? [], 'id'));
+        $appel('POST', '/api/mobile/v1/torrents/' . $premier . '/favori', [], $jeton);
+    }
+
+    $test->same('capture inconnue : 404', 404, $appel('GET', '/api/mobile/v1/captures/' . str_repeat('0', 32) . '.webp', [], $jeton)->status());
+
+    // --- Messagerie ----------------------------------------------------------
+    $destinataire = (string) $connection->scalar(
+        'SELECT `username` FROM `users` WHERE `id` <> :u AND `deleted_at` IS NULL ORDER BY `id` LIMIT 1',
+        ['u' => $userId],
+    );
+    $envoi = $appel('POST', '/api/mobile/v1/messages', [
+        'recipients' => $destinataire, 'subject' => 'Depuis le téléphone', 'content' => 'Bonjour !',
+    ], $jeton);
+    $conversation = (int) ($json($envoi)['id'] ?? 0);
+    $test->same('message : envoyé', 200, $envoi->status());
+    $test->same('message : destinataire inconnu refusé', 422, $appel('POST', '/api/mobile/v1/messages', [
+        'recipients' => 'personne_' . bin2hex(random_bytes(4)), 'content' => 'x',
+    ], $jeton)->status());
+
+    if ($conversation > 0) {
+        $test->same('message : réponse', 200, $appel('POST', '/api/mobile/v1/messages/' . $conversation . '/repondre', ['content' => 'Encore moi'], $jeton)->status());
+        $fil = $json($appel('GET', '/api/mobile/v1/messages/' . $conversation, [], $jeton));
+        $test->same('message : le fil contient les deux messages', ['Bonjour !', 'Encore moi'], array_column($fil['items'] ?? [], 'content'));
+        $test->same('boîte : la conversation est listée', [$conversation], array_column($json($appel('GET', '/api/mobile/v1/messages', [], $jeton))['direct']['items'] ?? [], 'id'));
+        $connection->execute('DELETE FROM `conversations` WHERE `id` = :id', ['id' => $conversation]);
+    }
+
+    // --- Forum ---------------------------------------------------------------
+    $forum = $json($appel('GET', '/api/mobile/v1/forum', [], $jeton));
+    $slug = (string) ($forum['categories'][0]['forums'][0]['slug'] ?? '');
+    $test->assert('forum : catégories et forums', $slug !== '');
+
+    if ($slug !== '' && ($forum['can_create_topic'] ?? false)) {
+        $sujet = (int) ($json($appel('POST', '/api/mobile/v1/forum/' . $slug . '/sujets', [
+            'title' => 'Sujet depuis le téléphone', 'content' => 'Premier message',
+        ], $jeton))['id'] ?? 0);
+        $test->assert('forum : sujet créé', $sujet > 0);
+        $test->same('forum : réponse', 200, $appel('POST', '/api/mobile/v1/forum/sujets/' . $sujet . '/repondre', ['content' => 'Deuxième message'], $jeton)->status());
+        $fil = $json($appel('GET', '/api/mobile/v1/forum/sujets/' . $sujet, [], $jeton, ['page' => '0']));
+        $test->same('forum : page 0 ouvre la dernière', 2, count($fil['topic']['items'] ?? []));
+        $liste = $json($appel('GET', '/api/mobile/v1/forum/' . $slug, [], $jeton));
+        $test->assert('forum : le sujet est listé', in_array($sujet, array_column($liste['topics']['items'] ?? [], 'id'), true));
+        $connection->execute('DELETE FROM `forum_topics` WHERE `id` = :id', ['id' => $sujet]);
+    }
+
+    // --- Jeux et bonus mobile -------------------------------------------------
+    $reglages = $container->make(\AtlasTorrent\Repositories\SettingRepository::class);
+    $avant = [
+        'games.enabled' => $reglages->value('games.enabled'),
+        'games.coinflip_cost' => $reglages->value('games.coinflip_cost'),
+        'games.mobile_second_chance_percent' => $reglages->value('games.mobile_second_chance_percent'),
+    ];
+    $reglages->upsert('games.enabled', '1');
+    $reglages->upsert('games.coinflip_cost', '10');
+    $reglages->upsert('games.mobile_second_chance_percent', '100');
+
+    $container->make(\AtlasTorrent\Repositories\BonusRepository::class)
+        ->record($userId, 5000, \AtlasTorrent\Services\BonusService::REASON_GRANT, \AtlasTorrent\Services\BonusService::SUBJECT_STAFF, null);
+    $container->make(\AtlasTorrent\Services\BonusService::class)->refresh($userId);
+    $solde = static fn (): float => (float) $connection->scalar('SELECT `bonus_points` FROM `users` WHERE `id` = :id', ['id' => $userId]);
+
+    $jeux = $json($appel('GET', '/api/mobile/v1/jeux', [], $jeton));
+    $test->same('jeux : bonus plafonné et annoncé', \AtlasTorrent\Services\Games\MobileGameBonus::MAX_PERCENT, $jeux['mobile_bonus']['second_chance_percent'] ?? null);
+    $test->assert('jeux : catalogue fourni', count($jeux['games'] ?? []) > 10);
+
+    $depart = $solde();
+    $gains = 0;
+    $secondes = 0;
+
+    for ($i = 0; $i < 40; $i++) {
+        $partie = $json($appel('POST', '/api/mobile/v1/jeux/jouer', ['game' => 'coinflip', 'choice' => 'pile'], $jeton));
+        $gains += (int) ($partie['reward'] ?? 0);
+        $secondes += ($partie['data']['mobile_second_chance'] ?? false) ? 1 : 0;
+    }
+
+    $test->assert('jeux : la seconde chance mobile se déclenche', $secondes > 0);
+    $test->same('jeux : une seule mise débitée par partie', $depart - 400 + $gains, $solde());
+
+    // Le site lui-même ne donne jamais la seconde chance.
+    $web = $container->make(\AtlasTorrent\Services\Games\GameService::class);
+    $webSecondes = 0;
+
+    for ($i = 0; $i < 40; $i++) {
+        $webSecondes += ($web->play($userId, 'coinflip', 'pile')['data']['mobile_second_chance'] ?? false) ? 1 : 0;
+    }
+
+    $test->same('jeux : aucune seconde chance sur le web', 0, $webSecondes);
+
+    $reglages->upsert('games.mobile_second_chance_percent', '0');
+    $zero = 0;
+
+    for ($i = 0; $i < 20; $i++) {
+        $partie = $json($appel('POST', '/api/mobile/v1/jeux/jouer', ['game' => 'coinflip', 'choice' => 'pile'], $jeton));
+        $zero += ($partie['data']['mobile_second_chance'] ?? false) ? 1 : 0;
+    }
+
+    $test->same('jeux : bonus à 0 %, aucune seconde chance', 0, $zero);
+    $test->same('jeux : choix invalide refusé', 422, $appel('POST', '/api/mobile/v1/jeux/jouer', ['game' => 'coinflip', 'choice' => 'tranche'], $jeton)->status());
+
+    foreach ($avant as $cle => $valeur) {
+        if ($valeur !== null) {
+            $reglages->upsert($cle, $valeur);
+        }
+    }
+
     // --- Sessions et déconnexion ---------------------------------------------
     $liste = $json($appel('GET', '/api/mobile/v1/sessions', [], $jeton))['sessions'] ?? [];
     $test->same('une session listée, marquée courante', [true], array_column($liste, 'current'));

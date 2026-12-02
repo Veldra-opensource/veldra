@@ -937,7 +937,12 @@ maintenance). Elle délivre un **jeton de session mobile** (préfixe `veldra_m_`
 valable `mobile.session_days` jours (30 par défaut), révocable depuis
 l'application. Ce jeton porte la portée `mobile`, jamais accordée à un jeton
 personnel : un outil tiers ne peut ni parler dans le chat ni jouer au nom du
-membre. Les réglages `mobile.*` se trouvent dans l'administration. Détail des
+membre. L'application couvre l'accueil, le chat, la messagerie, le forum,
+le catalogue, les favoris et les mini-jeux. Les jeux joués depuis l'application
+bénéficient d'une **seconde chance** décidée par le serveur
+(`games.mobile_second_chance_percent`, 10 % par défaut) : une partie perdue
+peut être rejouée une fois, sans second débit. Les réglages `mobile.*` se
+trouvent dans l'administration. Détail des
 routes : `docs/api-mobile.md`.
 
 L'API interne `/api/internal/*` reste réservée à la communication
