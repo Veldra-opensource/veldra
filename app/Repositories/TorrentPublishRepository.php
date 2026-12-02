@@ -290,6 +290,36 @@ final class TorrentPublishRepository extends Repository
         )));
     }
 
+    /**
+     * Premières publications en attente depuis plus de `$hours` heures.
+     *
+     * Une publication déjà validée une fois puis repassée en attente (après
+     * une modification de son auteur) n'en fait pas partie : son ancienneté
+     * ne dit rien du temps passé en relecture.
+     *
+     * @return list<array{id: int, uploader_id: int}>
+     */
+    public function pendingOlderThan(int $hours, int $limit): array
+    {
+        $rows = $this->connection->select(
+            'SELECT t.`id`, t.`uploader_id` FROM `torrents` t
+             WHERE t.`status` = \'pending\'
+               AND t.`created_at` < (NOW() - INTERVAL :hours HOUR)
+               AND NOT EXISTS (
+                   SELECT 1 FROM `validated_torrent_publications` v
+                   WHERE v.`user_id` = t.`uploader_id` AND v.`info_hash` = t.`info_hash`
+               )
+             ORDER BY t.`created_at` ASC, t.`id` ASC
+             LIMIT ' . max(1, $limit),
+            ['hours' => max(1, $hours)],
+        );
+
+        return array_map(
+            static fn (array $row): array => ['id' => (int) $row['id'], 'uploader_id' => (int) $row['uploader_id']],
+            $rows,
+        );
+    }
+
     public function countPending(): int
     {
         return (int) $this->connection->scalar(

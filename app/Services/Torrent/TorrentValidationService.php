@@ -98,9 +98,12 @@ final class TorrentValidationService
      * pouvoir constater le refus, et un hash refusé ne doit pas pouvoir être
      * redéposé aussitôt à l'identique.
      *
+     * `$moderatorId` vaut null pour un refus automatique (aucun membre du
+     * staff n'en est l'auteur).
+     *
      * @throws NotFoundException
      */
-    public function reject(int $torrentId, int $moderatorId, ?string $reason = null): void
+    public function reject(int $torrentId, ?int $moderatorId, ?string $reason = null): void
     {
         $torrent = $this->assertPending($torrentId);
         $this->publications->setStatus($torrentId, 'removed');
@@ -108,7 +111,7 @@ final class TorrentValidationService
 
         $this->log->record(
             $moderatorId,
-            'torrent.rejected',
+            $moderatorId === null ? 'torrent.auto_rejected' : 'torrent.rejected',
             'torrent',
             $torrentId,
             sprintf(
@@ -126,7 +129,7 @@ final class TorrentValidationService
      * comprendre ni corriger : le motif accompagne donc la notification quand
      * le staff en donne un.
      */
-    private function tellAuthor(int $torrentId, int $moderatorId, bool $accepte, ?string $reason): void
+    private function tellAuthor(int $torrentId, ?int $moderatorId, bool $accepte, ?string $reason): void
     {
         $torrent = $this->publications->find($torrentId);
 

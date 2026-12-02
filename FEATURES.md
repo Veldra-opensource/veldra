@@ -580,7 +580,18 @@ seede (puis état inconnu, puis sans seed ; ancienneté dans chaque groupe),
 et le geste de validation est refusé tant
 qu'un pair en seed frais de l'auteur n'est pas visible. Si le tracker est
 muet ou non configuré, la validation est suspendue : on ne valide jamais une
-publication dont le seed n'a pas pu être vérifié. Le hash d'un torrent en
+publication dont le seed n'a pas pu être vérifié.
+
+**Refus automatique sans seed.** Une tâche cron (`unseeded-rejection`, toutes
+les heures) refuse les publications en attente depuis plus de
+`torrent.auto_reject_unseeded_hours` heures (48 par défaut, réglable dans
+l'administration, 0 = désactivé) dont l'auteur ne seede toujours pas. Le
+refus suit le chemin normal (statut retiré, notification à l'auteur avec le
+motif « Torrent non mis en seed dans les 48 heures… », journal de modération
+sous l'action `torrent.auto_rejected`). Seule une absence de seed confirmée
+par le tracker fait refuser : un tracker muet ne refuse rien. Une publication
+déjà validée une fois puis repassée en attente après modification n'est pas
+concernée. Le hash d'un torrent en
 attente n'est visible de personne côté site ; le tracker l'accepte comme
 torrent « en attente » et n'expose rien tant que la fiche n'est pas en ligne.
 
