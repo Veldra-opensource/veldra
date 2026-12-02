@@ -31,6 +31,10 @@ final class VerifyCsrfToken implements Middleware
      */
     private const EXCLUDED = [
         '/api/internal/*',
+        // Application mobile : authentifiée par `Authorization: Bearer`, jamais
+        // par le cookie — une page tierce ne peut ni lire ni fixer cet en-tête.
+        // La connexion n'agit sur aucune session existante.
+        '/api/mobile/*',
         // Webhook Stripe : appelé serveur à serveur, authentifié par la
         // signature du corps (StripeClient), jamais par un jeton de session.
         '/webhooks/stripe',

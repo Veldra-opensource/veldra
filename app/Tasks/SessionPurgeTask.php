@@ -7,6 +7,7 @@ namespace AtlasTorrent\Tasks;
 use AtlasTorrent\Core\Config;
 use AtlasTorrent\Core\Scheduler\Task;
 use AtlasTorrent\Core\Session\SessionFiles;
+use AtlasTorrent\Repositories\MobileSessionRepository;
 
 /**
  * Supprime les sessions expirées du stockage.
@@ -21,6 +22,7 @@ final class SessionPurgeTask implements Task
     public function __construct(
         private readonly SessionFiles $sessions,
         private readonly Config $config,
+        private readonly MobileSessionRepository $mobileSessions,
     ) {
     }
 
@@ -43,6 +45,10 @@ final class SessionPurgeTask implements Task
             (int) $this->config->get('session.lifetime', 7200),
         );
 
-        return sprintf('%d session(s) purgée(s)', $purgees);
+        // Sessions de l'application mobile expirées ou révoquées : la ligne
+        // n'a plus d'usage, on ne garde pas trace de l'appareil.
+        $mobiles = $this->mobileSessions->purge();
+
+        return sprintf('%d session(s) purgée(s), %d session(s) mobile(s)', $purgees, $mobiles);
     }
 }

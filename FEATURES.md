@@ -927,6 +927,19 @@ Routes `/api/v1` :
   description, identifiants, genres et affiches depuis TMDB avec sa propre
   clé : voir `docs/api-torrent-submission.md`
 
+### Application mobile
+
+L'application mobile Veldra (Android, code source public) parle à
+`/api/mobile/v1`. La connexion demande les **trois mêmes facteurs** que le site
+(pseudo, mot de passe, code secret) et subit les mêmes limites (blocage après
+trop d'échecs par pseudo et par origine, plafond de connexions réussies,
+maintenance). Elle délivre un **jeton de session mobile** (préfixe `veldra_m_`)
+valable `mobile.session_days` jours (30 par défaut), révocable depuis
+l'application. Ce jeton porte la portée `mobile`, jamais accordée à un jeton
+personnel : un outil tiers ne peut ni parler dans le chat ni jouer au nom du
+membre. Les réglages `mobile.*` se trouvent dans l'administration. Détail des
+routes : `docs/api-mobile.md`.
+
 L'API interne `/api/internal/*` reste réservée à la communication
 serveur-à-serveur avec Veldra Tracker (TRACKER_ENGINE.md).
 

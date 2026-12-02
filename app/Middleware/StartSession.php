@@ -46,6 +46,18 @@ final class StartSession implements Middleware
         $this->view->share('errors', is_array($errors) ? $errors : []);
         $this->view->share('old', is_array($old) ? $old : []);
 
+        // L'application mobile s'authentifie par jeton, jamais par cookie, et
+        // ne renvoie pas celui qu'on lui pose : garder la session créerait un
+        // fichier par requête — le chat interroge toutes les quelques
+        // secondes. Elle est jetée dès la réponse produite.
+        if (str_starts_with($request->path(), '/api/mobile/')) {
+            try {
+                return $next($request);
+            } finally {
+                $this->session->destroy();
+            }
+        }
+
         return $next($request);
     }
 }
