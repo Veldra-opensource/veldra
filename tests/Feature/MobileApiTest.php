@@ -223,6 +223,9 @@ return static function (TestRunner $test): void {
 
     $jeux = $json($appel('GET', '/api/mobile/v1/jeux', [], $jeton));
     $test->same('jeux : bonus plafonné et annoncé', \AtlasTorrent\Services\Games\MobileGameBonus::MAX_PERCENT, $jeux['mobile_bonus']['second_chance_percent'] ?? null);
+    $test->assert('jeux : pas de seconde chance sur un multiplicateur choisi (limbo)', !isset($jeux['mobile_bonus']['per_game']['limbo']));
+    $test->assert('jeux : pile ou face plafonné par le garde-fou de RTP', ($jeux['mobile_bonus']['per_game']['coinflip'] ?? 0) > 0
+        && ($jeux['mobile_bonus']['per_game']['coinflip'] ?? 99) < 10);
     $test->assert('jeux : catalogue fourni', count($jeux['games'] ?? []) > 10);
 
     $depart = $solde();
@@ -230,20 +233,20 @@ return static function (TestRunner $test): void {
     $secondes = 0;
 
     for ($i = 0; $i < 40; $i++) {
-        $partie = $json($appel('POST', '/api/mobile/v1/jeux/jouer', ['game' => 'coinflip', 'choice' => 'pile'], $jeton));
+        $partie = $json($appel('POST', '/api/mobile/v1/jeux/jouer', ['game' => 'slots'], $jeton));
         $gains += (int) ($partie['reward'] ?? 0);
         $secondes += ($partie['data']['mobile_second_chance'] ?? false) ? 1 : 0;
     }
 
     $test->assert('jeux : la seconde chance mobile se déclenche', $secondes > 0);
-    $test->same('jeux : une seule mise débitée par partie', $depart - 400 + $gains, $solde());
+    $test->same('jeux : une seule mise débitée par partie', $depart - 40 * $container->make(\AtlasTorrent\Services\Games\GameCatalog::class)->costOf('slots') + $gains, $solde());
 
     // Le site lui-même ne donne jamais la seconde chance.
     $web = $container->make(\AtlasTorrent\Services\Games\GameService::class);
     $webSecondes = 0;
 
     for ($i = 0; $i < 40; $i++) {
-        $webSecondes += ($web->play($userId, 'coinflip', 'pile')['data']['mobile_second_chance'] ?? false) ? 1 : 0;
+        $webSecondes += ($web->play($userId, 'slots')['data']['mobile_second_chance'] ?? false) ? 1 : 0;
     }
 
     $test->same('jeux : aucune seconde chance sur le web', 0, $webSecondes);
@@ -252,7 +255,7 @@ return static function (TestRunner $test): void {
     $zero = 0;
 
     for ($i = 0; $i < 20; $i++) {
-        $partie = $json($appel('POST', '/api/mobile/v1/jeux/jouer', ['game' => 'coinflip', 'choice' => 'pile'], $jeton));
+        $partie = $json($appel('POST', '/api/mobile/v1/jeux/jouer', ['game' => 'slots'], $jeton));
         $zero += ($partie['data']['mobile_second_chance'] ?? false) ? 1 : 0;
     }
 

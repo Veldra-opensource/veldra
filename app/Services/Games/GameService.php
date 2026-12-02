@@ -105,7 +105,7 @@ final class GameService
         // Bonus mobile (MobileGameBonus) : décidé ici, d'après le canal
         // authentifié par le contrôleur, jamais d'après la requête.
         $bonus = new MobileGameBonus($this->settings);
-        $this->secondChancePercent = $mobile && $bonus->appliesTo($game) ? $bonus->percent() : 0;
+        $this->secondChancePercent = $mobile ? $bonus->percentFor($game) : 0;
 
         try {
             return $this->dispatch($userId, $game, $cost, $choice);

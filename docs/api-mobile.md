@@ -121,15 +121,20 @@ Une partie refusée (solde, choix invalide, suspension) répond `422` avec
 
 **Bonus mobile — seconde chance.** Quand une partie instantanée jouée par
 l'application est entièrement perdue (gain nul), le serveur la rejoue une
-seule fois avec une probabilité de `games.mobile_second_chance_percent` %
-(10 % par défaut, plafonné à 50 %). Le second tirage est définitif, et rien
+seule fois avec une probabilité b. Le second tirage est définitif, et rien
 n'est débité deux fois : la première partie est abandonnée avant tout
 mouvement de points. La réponse porte alors `data.mobile_second_chance: true`.
 
-- Effet pour une chance de gain p : p' = p + (1 − p) × b × p. Pile ou face
-  (p = 50 %, b = 10 %) passe à 52,5 %.
-- Exclus : Jackpot (cagnotte commune écrite avant le règlement), Mines et
-  Tower (parties en plusieurs coups).
+- Effet pour une chance de gain p : p' = p + (1 − p) × b × p.
+- b vaut `games.mobile_second_chance_percent` % (10 % par défaut, 50 % au
+  plus), **plafonné jeu par jeu** pour que le retour théorique, bonus compris,
+  reste sous 97 % : RTP_max × (1 + b) ≤ 0,97 (table `MobileGameBonus::WORST_RTP`).
+  Pile ou face reçoit ainsi 5 % (50 % → 51,25 % de gain), la machine à sous
+  10 %. `GET /jeux` donne la valeur effective de chaque jeu (`mobile_bonus.per_game`).
+- Sans seconde chance : les jeux où le joueur choisit son multiplicateur
+  (crash, limbo, dice over/under), ceux dont le RTP est déjà proche ou
+  au-dessus de 100 %, le jackpot (cagnotte commune) et les parties en
+  plusieurs coups (mines, tower).
 - Le bonus est décidé par le serveur (`MobileGameBonus`, `GameService::play(…, mobile: true)`)
   d'après la seule authentification par session mobile. L'application ne
   transmet aucune probabilité ; la modifier ne change rien.
@@ -138,7 +143,7 @@ mouvement de points. La réponse porte alors `data.mobile_second_chance: true`.
 
 | Clé | Défaut | Effet |
 |---|---|---|
-| `games.mobile_second_chance_percent` | 10 | Bonus de seconde chance des jeux joués depuis l'application (0 à 50) |
+| `games.mobile_second_chance_percent` | 10 | Bonus de seconde chance des jeux joués depuis l'application (0 à 50, plafonné par jeu) |
 
 Groupe « mobile » :
 

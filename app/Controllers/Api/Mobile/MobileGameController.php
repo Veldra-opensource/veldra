@@ -51,7 +51,9 @@ final class MobileGameController
             ], $this->catalog->games()),
             'mobile_bonus' => [
                 'second_chance_percent' => $this->bonus->percent(),
-                'excluded' => MobileGameBonus::EXCLUDED,
+                // Probabilité effective par jeu, après le garde-fou de RTP ;
+                // un jeu absent n'a pas de seconde chance.
+                'per_game' => (object) array_filter($this->bonus->table()),
             ],
             'active' => $this->games->activeGames($userId),
         ]);
