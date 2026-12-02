@@ -30,6 +30,13 @@ $labels = [
     'waived' => ['Levé', 'neutral'],
     'cancelled' => ['Annulé', 'neutral'],
 ];
+
+// Une obligation en cours se lit d'après le seed relevé en direct par le
+// tracker : en seed, ou en attente de seed. Tracker muet : « En cours ».
+$seedLabels = [
+    'seeding' => ['En seed', 'success'],
+    'waiting' => ['En attente de seed', 'warning'],
+];
 ?>
 <header class="page__header">
     <div>
@@ -63,6 +70,7 @@ $labels = [
                         <th scope="col">Membre</th>
                         <th scope="col">Torrent</th>
                         <th scope="col">Seed requis</th>
+                        <th scope="col">Seed restant</th>
                         <th scope="col">Échéance</th>
                         <th scope="col">Sanction</th>
                         <th scope="col">Statut</th>
@@ -73,6 +81,9 @@ $labels = [
                     <?php foreach ($items as $item) : ?>
                         <?php
                         [$label, $tone] = $labels[$item['status']] ?? ['Inconnu', 'neutral'];
+                        $seedState = (string) ($item['seed_state'] ?? '');
+                        [$label, $tone] = $seedLabels[$seedState] ?? [$label, $tone];
+                        $reste = $item['seedtime_remaining_seconds'] ?? null;
                         $sanctionLevel = (int) ($item['sanction_level'] ?? 0);
                         $sanctionTone = $sanctionLevel >= 4 ? 'danger' : ($sanctionLevel >= 2 ? 'warning' : 'neutral');
                         ?>
@@ -84,6 +95,15 @@ $labels = [
                                 </a>
                             </td>
                             <td><?= e(format_duration((int) $item['seedtime_required_seconds'])) ?></td>
+                            <td>
+                                <?php if ($reste === null) : ?>
+                                    <span class="table__muted">—</span>
+                                <?php elseif ($seedState === 'seeding') : ?>
+                                    <span data-seed-countdown="<?= (int) $reste ?>"><?= e(format_duration((int) $reste)) ?></span>
+                                <?php else : ?>
+                                    <?= e(format_duration((int) $reste)) ?>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <?= e(date('d/m/Y H:i', (int) strtotime((string) $item['deadline_at']))) ?>
                                 <?php if (($item['grace_extended_at'] ?? null) !== null) : ?>
@@ -126,3 +146,7 @@ $labels = [
         'query' => $statut === '' ? [] : ['statut' => $statut],
     ]) ?>
 <?php endif; ?>
+<?php $view->stop(); ?>
+<?php $view->start('scripts'); ?>
+<script src="/assets/js/hit-and-run-staff.js" defer></script>
+<?php $view->stop(); ?>

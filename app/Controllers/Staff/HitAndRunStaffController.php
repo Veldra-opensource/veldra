@@ -11,6 +11,7 @@ use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Core\Session\SessionStore;
 use AtlasTorrent\Core\View\View;
 use AtlasTorrent\Repositories\HitAndRunRepository;
+use AtlasTorrent\Services\HitAndRunSeedProgress;
 use AtlasTorrent\Services\HitAndRunService;
 
 /**
@@ -35,6 +36,7 @@ final class HitAndRunStaffController extends Controller
         SessionStore $session,
         private readonly HitAndRunService $hitAndRuns,
         private readonly Config $config,
+        private readonly HitAndRunSeedProgress $seedProgress,
     ) {
         parent::__construct($view, $session);
     }
@@ -52,15 +54,18 @@ final class HitAndRunStaffController extends Controller
         $perPage = (int) $this->config->get('site.pagination.hit_and_runs', 15);
         $page = max(1, $request->integer('page', 1) ?? 1);
 
+        $data = $this->hitAndRuns->staffOverview(
+            $statut === '' ? null : $statut,
+            $page,
+            max(1, $perPage),
+        );
+        $data['items'] = $this->seedProgress->enrich($data['items']);
+
         return $this->render('staff.hit-runs.index', [
             'title' => 'Hit & Run',
             'active' => 'hr-staff',
             'page' => $page,
-            'data' => $this->hitAndRuns->staffOverview(
-                $statut === '' ? null : $statut,
-                $page,
-                max(1, $perPage),
-            ),
+            'data' => $data,
             'statut' => $statut,
             'statuts' => self::STATUTS,
         ]);

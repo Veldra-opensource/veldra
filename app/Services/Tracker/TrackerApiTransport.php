@@ -86,4 +86,47 @@ final class TrackerApiTransport
 
         return $result;
     }
+
+    /**
+     * Plusieurs GET menés de front, sous les clés données.
+     *
+     * Une page qui interroge le tracker pour chaque ligne paierait sinon le
+     * délai de chaque appel à la suite.
+     *
+     * @param array<string, string> $paths Chemins indexés par une clé libre.
+     * @return array<string, array{ok: bool, status: int, body: string}>
+     */
+    public function getMany(array $paths): array
+    {
+        if ($paths === []) {
+            return [];
+        }
+
+        if (!$this->isConfigured()) {
+            return array_map(static fn (): array => ['ok' => false, 'status' => 0, 'body' => ''], $paths);
+        }
+
+        $urls = array_map(fn (string $path): string => $this->baseUrl() . $path, $paths);
+        $results = $this->http->getMany(
+            $urls,
+            [self::API_KEY_HEADER => (string) $this->config->get('tracker.api.key', '')],
+        );
+
+        $echecs = 0;
+
+        foreach ($paths as $key => $path) {
+            $results[$key] ??= ['ok' => false, 'status' => 0, 'body' => ''];
+            $echecs += $results[$key]['ok'] ? 0 : 1;
+        }
+
+        if ($echecs > 0) {
+            // Technique uniquement : nombre d'échecs, jamais de chemin nominatif.
+            $this->logger->warning('Appels API tracker groupés échoués', [
+                'failed' => $echecs,
+                'total' => count($paths),
+            ]);
+        }
+
+        return $results;
+    }
 }
