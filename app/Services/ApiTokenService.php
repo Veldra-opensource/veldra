@@ -134,6 +134,32 @@ final class ApiTokenService
         }
     }
 
+    /**
+     * Accorde ou retire une portée à un jeton existant.
+     *
+     * Évite d'avoir à recréer un jeton — et à le reconfigurer dans chaque
+     * application — pour lui donner le droit de publier.
+     */
+    public function setScope(int $id, int $userId, string $scope, bool $granted): void
+    {
+        if (!array_key_exists($scope, self::SCOPES)) {
+            throw new ForbiddenException('Portée inconnue.');
+        }
+
+        $actuelles = [];
+        foreach ($this->tokens->activeFor($userId) as $token) {
+            if ((int) $token['id'] === $id) {
+                $actuelles = explode(',', (string) ($token['scopes'] ?? ''));
+            }
+        }
+
+        $voulues = $granted ? [...$actuelles, $scope] : array_diff($actuelles, [$scope]);
+
+        if (!$this->tokens->updateScopes($id, $userId, implode(',', self::normalizeScopes($voulues)))) {
+            throw new ForbiddenException('Ce jeton n’existe pas ou ne vous appartient pas.');
+        }
+    }
+
     public function revoke(int $id, int $userId): void
     {
         if (!$this->tokens->revoke($id, $userId)) {

@@ -223,6 +223,15 @@ ob_start();
                         ]) ?>
                     <?php endif; ?>
 
+                    <?php $publie = in_array('upload', $token['scopes'] ?? [], true); ?>
+                    <form method="post" action="/parametres/acces/jetons/<?= e($token['id']) ?>/publication">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="upload" value="<?= $publie ? '0' : '1' ?>">
+                        <button class="button button--ghost button--small" type="submit">
+                            <?= $publie ? 'Retirer la publication' : 'Autoriser la publication' ?>
+                        </button>
+                    </form>
+
                     <form method="post" action="/parametres/acces/jetons/<?= e($token['id']) ?>/revoquer"
                           data-confirm="Révoquer ce jeton ? L’application qui l’utilise perdra l’accès.">
                         <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
