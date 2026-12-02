@@ -25,8 +25,8 @@ use AtlasTorrent\Services\Forum\ForumPostService;
  */
 final class ForumController extends Controller
 {
-    private const RULES_TITLE = 'required|string|min:5|max:120';
-    private const RULES_CONTENT = 'required|string|min:2|max:20000';
+    public const RULES_TITLE = 'required|string|min:5|max:120';
+    public const RULES_CONTENT = 'required|string|min:2|max:20000';
 
     public function __construct(
         View $view,

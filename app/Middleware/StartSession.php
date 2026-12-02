@@ -27,6 +27,17 @@ final class StartSession implements Middleware
 
     public function handle(Request $request, Closure $next): Response
     {
+        // L'application mobile s'authentifie par jeton, jamais par cookie. On
+        // n'ouvre donc pas la session du navigateur : aucun fichier créé par
+        // requête (le chat interroge souvent), et une requête forgée vers
+        // l'API mobile ne peut ni lire ni détruire la session d'un membre
+        // connecté au site. Les écritures éventuelles restent en mémoire.
+        if (str_starts_with($request->path(), '/api/mobile/')) {
+            $_SESSION = [];
+
+            return $next($request);
+        }
+
         $this->session->start();
 
         $this->view->share('csrfToken', $this->csrf->token());

@@ -38,6 +38,23 @@
     background-color: color-mix(in srgb, var(--color-surface-raised) 50%, transparent);
 }
 
+/* Un tableau trop large défile dans sa carte au lieu d'en sortir. */
+.table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.table-wrap > .table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+/* Les noms de release, longs et sans espaces, se coupent au lieu d'élargir
+ * la colonne. */
+.table__link {
+    overflow-wrap: anywhere;
+}
+
 .table__actions {
     white-space: nowrap;
     text-align: right;

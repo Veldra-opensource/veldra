@@ -205,6 +205,19 @@ final class TorrentPublishRepository extends Repository
         );
     }
 
+    private const PENDING_SELECT = <<<'SQL'
+        SELECT t.`id`, t.`title`, t.`info_hash`, t.`size_bytes`, t.`file_count`,
+               t.`is_exclusive`, t.`created_at`, t.`description_rendered`,
+               t.`uploader_id`,
+               c.`name` AS `category_name`,
+               u.`username` AS `uploader_name`,
+               tm.`name` AS `team_name`
+        FROM `torrents` t
+        JOIN `torrent_categories` c ON c.`id` = t.`category_id`
+        JOIN `users` u ON u.`id` = t.`uploader_id`
+        LEFT JOIN `teams` tm ON tm.`id` = t.`team_id`
+        SQL;
+
     /**
      * File d'attente de validation, du plus ancien au plus récent.
      *
@@ -216,20 +229,65 @@ final class TorrentPublishRepository extends Repository
     public function pending(int $limit, int $offset): array
     {
         return $this->connection->select(
-            'SELECT t.`id`, t.`title`, t.`info_hash`, t.`size_bytes`, t.`file_count`,
-                    t.`is_exclusive`, t.`created_at`, t.`description_rendered`,
-                    t.`uploader_id`,
-                    c.`name` AS `category_name`,
-                    u.`username` AS `uploader_name`,
-                    tm.`name` AS `team_name`
-             FROM `torrents` t
-             JOIN `torrent_categories` c ON c.`id` = t.`category_id`
-             JOIN `users` u ON u.`id` = t.`uploader_id`
-             LEFT JOIN `teams` tm ON tm.`id` = t.`team_id`
+            self::PENDING_SELECT . '
              WHERE t.`status` = \'pending\'
              ORDER BY t.`created_at` ASC, t.`id` ASC
              LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset)
         );
+    }
+
+    /**
+     * Toute la file, réduite à ce qu'il faut pour la trier par preuve de
+     * seed : identifiant et auteur, dans l'ordre d'ancienneté.
+     *
+     * @return list<array{id: int, uploader_id: int}>
+     */
+    public function pendingRefs(int $limit): array
+    {
+        $rows = $this->connection->select(
+            'SELECT `id`, `uploader_id` FROM `torrents`
+             WHERE `status` = \'pending\'
+             ORDER BY `created_at` ASC, `id` ASC
+             LIMIT ' . max(1, $limit)
+        );
+
+        return array_map(
+            static fn (array $row): array => ['id' => (int) $row['id'], 'uploader_id' => (int) $row['uploader_id']],
+            $rows,
+        );
+    }
+
+    /**
+     * Publications en attente d'après leurs identifiants, dans l'ordre donné.
+     *
+     * @param list<int> $ids
+     * @return array<int, array<string, mixed>>
+     */
+    public function pendingByIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $params = [];
+
+        foreach (array_values($ids) as $i => $id) {
+            $params['id' . $i] = $id;
+        }
+
+        $rows = $this->connection->select(
+            self::PENDING_SELECT . '
+             WHERE t.`status` = \'pending\'
+               AND t.`id` IN (:' . implode(', :', array_keys($params)) . ')',
+            $params,
+        );
+
+        $parId = array_column($rows, null, 'id');
+
+        return array_values(array_filter(array_map(
+            static fn (int $id): ?array => $parId[$id] ?? null,
+            $ids,
+        )));
     }
 
     public function countPending(): int

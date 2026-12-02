@@ -575,7 +575,9 @@ Selon permissions :
 soumise à validation est poussée au tracker **dès l'upload** (statut
 `pending`) : l'auteur peut donc annoncer et mettre son client en seed avant
 même la mise en ligne. La file de modération affiche l'état de seed de
-l'auteur pour chaque publication, et le geste de validation est refusé tant
+l'auteur pour chaque publication et place **en tête** celles dont l'auteur
+seede (puis état inconnu, puis sans seed ; ancienneté dans chaque groupe),
+et le geste de validation est refusé tant
 qu'un pair en seed frais de l'auteur n'est pas visible. Si le tracker est
 muet ou non configuré, la validation est suspendue : on ne valide jamais une
 publication dont le seed n'a pas pu être vérifié. Le hash d'un torrent en
@@ -926,6 +928,24 @@ Routes `/api/v1` :
   limite d'envois par minute) ; avec `tmdb_lookup=1`, le site complète
   description, identifiants, genres et affiches depuis TMDB avec sa propre
   clé : voir `docs/api-torrent-submission.md`
+
+### Application mobile
+
+L'application mobile Veldra (Android, code source public) parle à
+`/api/mobile/v1`. La connexion demande les **trois mêmes facteurs** que le site
+(pseudo, mot de passe, code secret) et subit les mêmes limites (blocage après
+trop d'échecs par pseudo et par origine, plafond de connexions réussies,
+maintenance). Elle délivre un **jeton de session mobile** (préfixe `veldra_m_`)
+valable `mobile.session_days` jours (30 par défaut), révocable depuis
+l'application. Ce jeton porte la portée `mobile`, jamais accordée à un jeton
+personnel : un outil tiers ne peut ni parler dans le chat ni jouer au nom du
+membre. L'application couvre l'accueil, le chat, la messagerie, le forum,
+le catalogue, les favoris et les mini-jeux. Les jeux joués depuis l'application
+bénéficient d'une **seconde chance** décidée par le serveur
+(`games.mobile_second_chance_percent`, 10 % par défaut) : une partie perdue
+peut être rejouée une fois, sans second débit. Les réglages `mobile.*` se
+trouvent dans l'administration. Détail des
+routes : `docs/api-mobile.md`.
 
 L'API interne `/api/internal/*` reste réservée à la communication
 serveur-à-serveur avec Veldra Tracker (TRACKER_ENGINE.md).

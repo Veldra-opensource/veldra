@@ -6,7 +6,14 @@ use AtlasTorrent\Controllers\Api\TorznabController;
 use AtlasTorrent\Controllers\Api\TorrentSubmissionController;
 use AtlasTorrent\Controllers\Api\V1Controller;
 use AtlasTorrent\Core\Routing\Router;
+use AtlasTorrent\Controllers\Api\Mobile\MobileAuthController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileCatalogController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileChatController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileForumController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileGameController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileMessageController;
 use AtlasTorrent\Middleware\AuthenticateApiToken;
+use AtlasTorrent\Middleware\AuthenticateMobileSession;
 
 /**
  * Routes de l'API REST, versionnée (FEATURES.md).
@@ -40,5 +47,70 @@ $router->group(
         // URL, le paramètre `t` décrit l'action (caps, search, movie, tvsearch).
         $router->get('/torznab', [TorznabController::class, 'index'])->setName('api.v1.torznab');
         $router->get('/torznab/download', [TorznabController::class, 'download'])->setName('api.v1.torznab.download');
+    },
+);
+
+// Application mobile (docs/API_MOBILE.md). La connexion est le seul point
+// d'entrée sans jeton : elle exige les trois facteurs, sous les mêmes limites
+// que le formulaire du site. Tout le reste exige une session mobile, dont la
+// portée `mobile` n'est jamais accordée à un jeton personnel.
+$router->post('/api/mobile/v1/connexion', [MobileAuthController::class, 'login'])->setName('api.mobile.login');
+
+$router->group(
+    ['prefix' => '/api/mobile/v1', 'middleware' => [AuthenticateMobileSession::class]],
+    static function (Router $router): void {
+        $router->get('/moi', [MobileAuthController::class, 'me'])->setName('api.mobile.me');
+        $router->post('/deconnexion', [MobileAuthController::class, 'logout'])->setName('api.mobile.logout');
+        $router->get('/sessions', [MobileAuthController::class, 'sessions'])->setName('api.mobile.sessions');
+        $router->post('/sessions/{id:\d+}/revoquer', [MobileAuthController::class, 'revoke'])
+            ->setName('api.mobile.sessions.revoke');
+
+        $router->get('/chat/salons', [MobileChatController::class, 'channels'])->setName('api.mobile.chat.channels');
+        $router->get('/chat/{channel:[a-z0-9-]+}/messages', [MobileChatController::class, 'messages'])
+            ->setName('api.mobile.chat.messages');
+        $router->post('/chat/{channel:[a-z0-9-]+}', [MobileChatController::class, 'send'])->setName('api.mobile.chat.send');
+        $router->post('/chat/messages/{id:\d+}/reaction', [MobileChatController::class, 'react'])
+            ->setName('api.mobile.chat.react');
+        $router->post('/chat/messages/{id:\d+}/supprimer', [MobileChatController::class, 'destroy'])
+            ->setName('api.mobile.chat.delete');
+        $router->post('/chat/messages/{id:\d+}/signaler', [MobileChatController::class, 'report'])
+            ->setName('api.mobile.chat.report');
+        $router->post('/chat/membres/{userId:\d+}/silence', [MobileChatController::class, 'mute'])
+            ->setName('api.mobile.chat.mute');
+
+        $router->get('/accueil', [MobileCatalogController::class, 'home'])->setName('api.mobile.home');
+        $router->get('/torrents', [MobileCatalogController::class, 'torrents'])->setName('api.mobile.torrents');
+        $router->get('/torrents/{id:\d+}', [MobileCatalogController::class, 'torrent'])->setName('api.mobile.torrent');
+        $router->post('/torrents/{id:\d+}/favori', [MobileCatalogController::class, 'favorite'])
+            ->setName('api.mobile.torrent.favorite');
+        $router->post('/torrents/{id:\d+}/commentaires', [MobileCatalogController::class, 'comment'])
+            ->setName('api.mobile.torrent.comment');
+        $router->get('/torrents/{id:\d+}/fichier', [MobileCatalogController::class, 'download'])
+            ->setName('api.mobile.torrent.download');
+        $router->get('/captures/{file}', [MobileCatalogController::class, 'screenshot'])->setName('api.mobile.screenshot');
+        $router->get('/favoris', [MobileCatalogController::class, 'favorites'])->setName('api.mobile.favorites');
+
+        $router->get('/messages', [MobileMessageController::class, 'index'])->setName('api.mobile.messages');
+        $router->post('/messages', [MobileMessageController::class, 'store'])->setName('api.mobile.messages.store');
+        $router->get('/messages/{id:\d+}', [MobileMessageController::class, 'show'])->setName('api.mobile.messages.show');
+        $router->post('/messages/{id:\d+}/repondre', [MobileMessageController::class, 'reply'])
+            ->setName('api.mobile.messages.reply');
+
+        $router->get('/forum', [MobileForumController::class, 'index'])->setName('api.mobile.forum');
+        $router->get('/forum/sujets/{id:\d+}', [MobileForumController::class, 'topic'])->setName('api.mobile.forum.topic');
+        $router->post('/forum/sujets/{id:\d+}/repondre', [MobileForumController::class, 'reply'])
+            ->setName('api.mobile.forum.reply');
+        $router->post('/forum/sujets/{id:\d+}/messages/{postId:\d+}/aime', [MobileForumController::class, 'like'])
+            ->setName('api.mobile.forum.like');
+        $router->get('/forum/{slug:[a-z0-9-]+}', [MobileForumController::class, 'forum'])->setName('api.mobile.forum.show');
+        $router->post('/forum/{slug:[a-z0-9-]+}/sujets', [MobileForumController::class, 'store'])
+            ->setName('api.mobile.forum.store');
+
+        $router->get('/jeux', [MobileGameController::class, 'index'])->setName('api.mobile.games');
+        $router->post('/jeux/jouer', [MobileGameController::class, 'play'])->setName('api.mobile.games.play');
+        $router->post('/jeux/{game:mines|tower}/reveler', [MobileGameController::class, 'reveal'])
+            ->setName('api.mobile.games.reveal');
+        $router->post('/jeux/{game:mines|tower}/encaisser', [MobileGameController::class, 'cashout'])
+            ->setName('api.mobile.games.cashout');
     },
 );

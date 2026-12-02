@@ -24,6 +24,9 @@ final class ApiContext
     /** @var array<int, string> */
     private array $scopes = [];
 
+    /** Session mobile présentée, quand la requête vient de l'application. */
+    private ?int $mobileSessionId = null;
+
     /**
      * @param array<int, string> $scopes Portées accordées au jeton présenté.
      */
@@ -31,6 +34,20 @@ final class ApiContext
     {
         $this->userId = $userId;
         $this->scopes = array_values($scopes);
+    }
+
+    /**
+     * Lie la requête à une session de l'application mobile.
+     */
+    public function bindMobileSession(int $userId, int $sessionId, string $scope): void
+    {
+        $this->bind($userId, [$scope]);
+        $this->mobileSessionId = $sessionId;
+    }
+
+    public function mobileSessionId(): ?int
+    {
+        return $this->userId === null ? null : $this->mobileSessionId;
     }
 
     /**
