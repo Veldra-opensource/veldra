@@ -16,10 +16,10 @@ use AtlasTorrent\Core\Security\RateLimiter;
 use AtlasTorrent\Services\Api\ApiContext;
 use AtlasTorrent\Services\Api\TmdbEnrichment;
 use AtlasTorrent\Services\ApiTokenService;
-use AtlasTorrent\Services\PermissionService;
 use AtlasTorrent\Services\Torrent\SwarmRefreshService;
 use AtlasTorrent\Services\Torrent\TorrentActionService;
 use AtlasTorrent\Services\Torrent\TorrentScreenshotService;
+use AtlasTorrent\Services\Torrent\UploadEligibilityService;
 use Throwable;
 
 /**
@@ -38,7 +38,7 @@ final class TorrentSubmissionController
     public function __construct(
         private readonly Config $config,
         private readonly ApiContext $context,
-        private readonly PermissionService $permissions,
+        private readonly UploadEligibilityService $eligibility,
         private readonly UploadController $upload,
         private readonly TorrentScreenshotService $screenshots,
         private readonly TorrentActionService $actions,
@@ -79,8 +79,23 @@ final class TorrentSubmissionController
 
         $this->limiter->hit($cle, self::WINDOW);
 
-        if (!$this->permissions->has($userId, 'torrent.upload')) {
-            return new JsonResponse(['error' => 'publication_interdite'], 403);
+        // Même règle que le site : un « Nouveau membre » attend son passage
+        // « Membre » (48 h d'ancienneté). La réponse dit combien de temps.
+        $publication = $this->eligibility->check($userId);
+
+        if (!$publication['allowed']) {
+            $codeErreur = $publication['reason'] === UploadEligibilityService::NEWCOMER
+                ? 'nouveau_membre'
+                : 'publication_interdite';
+
+            return new JsonResponse([
+                'error' => $codeErreur,
+                'reason' => $publication['reason'],
+                'message' => $publication['message'],
+                'role' => $publication['role'],
+                'available_at' => $publication['available_at'],
+                'wait_seconds' => $publication['wait_seconds'],
+            ], 403);
         }
 
         // Fiche TMDB demandée : interrogée avant la validation, pour qu'une
