@@ -910,7 +910,8 @@ créés avant son introduction ne l'ont pas.
 
 Routes `/api/v1` :
 
-- `GET /moi` — profil du porteur du jeton
+- `GET /moi` — profil du porteur du jeton, grade, droit de publier et, pour
+  un nouveau membre, temps restant avant de pouvoir publier
 - `GET /derniers` — dernières sorties et exclusivités
 - `GET /categories` — catégories avec leur id, le droit d'y publier et leurs
   groupes d'attributs (obligatoires ou non, options avec id)

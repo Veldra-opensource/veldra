@@ -34,6 +34,16 @@ final class ApiContext
     }
 
     /**
+     * Portées du jeton présenté.
+     *
+     * @return array<int, string>
+     */
+    public function scopes(): array
+    {
+        return $this->userId === null ? [] : $this->scopes;
+    }
+
+    /**
      * Le jeton présenté porte-t-il cette portée ?
      */
     public function hasScope(string $scope): bool

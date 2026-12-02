@@ -20,6 +20,7 @@ use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Services\Api\ApiContext;
 use AtlasTorrent\Services\Api\TmdbEnrichment;
 use AtlasTorrent\Services\ApiTokenService;
+use AtlasTorrent\Services\Torrent\UploadEligibilityService;
 
 /**
  * API de publication : ce qu'un outil d'envoi doit pouvoir lire, et ce qui
@@ -257,6 +258,42 @@ return static function (TestRunner $test): void {
             403,
             $publier($nouveau, ['upload'])->status(),
         );
+
+        // --- Nouveau membre : délai avant de pouvoir publier --------------------
+        $refusNouveau = $publier($nouveau, ['upload']);
+        $test->same('nouveau membre : code explicite', 'nouveau_membre', $corps($refusNouveau)['error'] ?? null);
+        $attente = (int) ($corps($refusNouveau)['wait_seconds'] ?? 0);
+        $test->assert('nouveau membre : environ 48 h à attendre', $attente > 47 * 3600 && $attente <= 49 * 3600);
+        $test->assert('nouveau membre : date de passage donnée', is_string($corps($refusNouveau)['available_at'] ?? null));
+        $test->assert('nouveau membre : message avec le temps restant', preg_match('/publier dans \d+ j/u', (string) ($corps($refusNouveau)['message'] ?? '')) === 1);
+        $test->same('nouveau membre : grade renvoyé', 'newcomer', $corps($refusNouveau)['role']['name'] ?? null);
+
+        $eligibilite = $container->make(UploadEligibilityService::class);
+        $test->assert('membre : publication permise', $eligibilite->check($membre)['allowed']);
+
+        $container->make(ApiContext::class)->bind($membre, ['upload']);
+        $moi = $corps($container->make(V1Controller::class)->me());
+        $test->same('/moi : grade', 'member', $moi['role']['name'] ?? null);
+        $test->same('/moi : peut publier', true, $moi['upload']['allowed'] ?? null);
+        $test->same('/moi : portées du jeton', ['upload'], $moi['token_scopes'] ?? null);
+
+        $container->make(ApiContext::class)->bind($nouveau, []);
+        $moiNouveau = $corps($container->make(V1Controller::class)->me());
+        $test->same('/moi nouveau : ne peut pas publier', false, $moiNouveau['upload']['allowed'] ?? null);
+        $test->same('/moi nouveau : raison', 'nouveau_membre', $moiNouveau['upload']['reason'] ?? null);
+        $test->assert('/moi nouveau : secondes restantes', ($moiNouveau['upload']['wait_seconds'] ?? 0) > 0);
+
+        // Délai écoulé : la promotion s'applique dès la consultation, sans
+        // attendre la tâche planifiée.
+        $connection->execute(
+            'UPDATE `users` SET `created_at` = DATE_SUB(NOW(), INTERVAL 3 DAY) WHERE `id` = :id',
+            ['id' => $nouveau],
+        );
+        $apres = $eligibilite->check($nouveau);
+        $test->assert('après 48 h : publication permise', $apres['allowed']);
+        $test->same('après 48 h : passé membre', 'member', $apres['role']['name']);
+        $test->same('durée lisible', '1 h 05 min', UploadEligibilityService::duration(3900));
+        $test->same('durée lisible en jours', '2 j', UploadEligibilityService::duration(172800));
 
         // --- Fiche TMDB demandée par le client -------------------------------
         $config->set('app.api_upload_per_minute', 100);

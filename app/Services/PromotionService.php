@@ -104,6 +104,51 @@ final class PromotionService
         return null;
     }
 
+    /**
+     * Prochain rôle que le membre atteindra par la seule ancienneté, et quand.
+     *
+     * Ne retient que les paliers dont la réputation est déjà acquise : seul
+     * le temps manque. Sert à dire à un nouveau membre combien de temps il lui
+     * reste avant de pouvoir publier.
+     *
+     * @return array{role: string, label: string, at: int}|null null si aucune
+     *         promotion automatique n'est en vue (désactivée, staff, compte
+     *         restreint, ou aucun palier au-dessus).
+     */
+    public function nextBySeniority(int $userId): ?array
+    {
+        if (!$this->enabled()) {
+            return null;
+        }
+
+        $user = $this->users->findById($userId);
+        $roleActuel = $user !== null ? $this->roles->find($user->primaryRoleId) : null;
+        $creation = $user !== null ? strtotime($user->createdAt) : false;
+
+        if ($user === null || $roleActuel === null || $creation === false
+            || (int) $roleActuel['is_staff'] === 1 || $user->isRestricted()) {
+            return null;
+        }
+
+        // Du plus bas au plus haut : le premier palier atteignable est le prochain.
+        foreach (array_reverse(self::LADDER) as $palier) {
+            $cible = $this->roles->findByName($palier['role']);
+
+            if ($cible === null || (int) $cible['priority'] <= (int) $roleActuel['priority']
+                || (bool) $cible['is_staff'] || $user->reputation < $palier['reputation']) {
+                continue;
+            }
+
+            return [
+                'role' => $palier['role'],
+                'label' => (string) $cible['display_name'],
+                'at' => $creation + $palier['days'] * 86400,
+            ];
+        }
+
+        return null;
+    }
+
     private function enabled(): bool
     {
         return $this->settings->boolean('user.auto_promotion', true);

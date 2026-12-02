@@ -19,7 +19,32 @@ Un jeton ne publie que s’il a été créé avec la case **Publier des torrents
 
 Le jeton se présente uniquement dans l’en-tête `Authorization: Bearer …`. Pour cette route, l’en-tête `X-Api-Token` et le paramètre `apikey` sont refusés. Le compte doit aussi détenir la permission `torrent.upload`.
 
-## Préparer l’envoi : `GET /api/v1/categories`
+## Vérifier le compte : `GET /api/v1/moi`
+
+Avant de lancer un lot, un outil d’envoi peut vérifier que le compte a le droit de publier. Un compte neuf est « Nouveau membre » : il passe « Membre », et peut publier, après 48 heures d’ancienneté. `/api/v1/moi` renvoie, en plus du profil :
+
+```json
+{
+  "role": { "name": "newcomer", "label": "Nouveau membre" },
+  "upload": {
+    "allowed": false,
+    "reason": "nouveau_membre",
+    "message": "Votre compte est encore « Nouveau membre » : vous pourrez publier dans 1 j 23 h, le 04/12/2026 à 20:15, quand il passera « Membre ».",
+    "available_at": "2026-12-04T20:15:00+01:00",
+    "wait_seconds": 171000
+  },
+  "token_scopes": ["upload"]
+}
+```
+
+- `upload.allowed` : le compte peut publier maintenant.
+- `upload.reason` : `nouveau_membre` (délai d’ancienneté), `compte_restreint` ou `permission_absente` ; `null` si la publication est permise.
+- `available_at` et `wait_seconds` : quand la publication deviendra possible, seulement pour `nouveau_membre`.
+- `token_scopes` : portées du jeton présenté. Sans `upload`, ce jeton ne pourra pas publier.
+
+Le passage « Membre » s’applique dès que le délai est écoulé, à la première requête suivante, sans attendre la tâche planifiée.
+
+
 
 Chaque catégorie donne ce qu’il faut pour remplir le formulaire :
 
@@ -136,7 +161,8 @@ Hors `applied`, l’avertissement `tmdb_non_applique` est ajouté à `warnings`.
 | `201` | – | `{"id": 123, "status": "pending" ou "active", "warnings": []}` |
 | `401` | `jeton_manquant`, `jeton_invalide` | jeton absent, inconnu ou révoqué |
 | `403` | `portee_insuffisante` | le jeton n’a pas la portée `upload` |
-| `403` | `publication_interdite` | le compte ne peut pas publier, ou pas dans cette catégorie |
+| `403` | `nouveau_membre` | compte encore « Nouveau membre » ; `available_at`, `wait_seconds` et `message` disent quand il pourra publier |
+| `403` | `publication_interdite` | le compte ne peut pas publier (`reason`), ou pas dans cette catégorie |
 | `404` | `envoi_api_desactive` | fonction désactivée sur l’instance |
 | `409` | `torrent_en_double` | même `info_hash` déjà présent (voir plus bas) |
 | `422` | `champs_invalides` | détail par champ dans `fields` |

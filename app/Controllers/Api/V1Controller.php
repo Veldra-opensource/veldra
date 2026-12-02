@@ -14,6 +14,7 @@ use AtlasTorrent\Repositories\TorrentAttributeRepository;
 use AtlasTorrent\Repositories\TorrentCategoryRepository;
 use AtlasTorrent\Services\Api\ApiContext;
 use AtlasTorrent\Services\PermissionService;
+use AtlasTorrent\Services\Torrent\UploadEligibilityService;
 use AtlasTorrent\Services\Torrent\AnnounceUrlBuilder;
 use AtlasTorrent\Services\Torrent\TorrentActionService;
 use AtlasTorrent\Services\Torrent\TorrentBrowser;
@@ -47,6 +48,7 @@ final class V1Controller
         private readonly TorrentCategoryRepository $categories,
         private readonly TorrentAttributeRepository $attributes,
         private readonly PermissionService $permissions,
+        private readonly UploadEligibilityService $eligibility,
     ) {
     }
 
@@ -59,10 +61,22 @@ final class V1Controller
         $user = $this->users->findById($userId) ?? throw new NotFoundException('Compte introuvable.');
 
         $passkey = $this->credentials->passkey($userId);
+        $publication = $this->eligibility->check($userId);
 
         return $this->json([
             'username' => $user->username,
             'level' => $user->level,
+            // Grade et droit de publier : un outil d'envoi prévient avant de
+            // lancer un lot qu'un « Nouveau membre » ne peut pas encore publier.
+            'role' => $publication['role'],
+            'upload' => [
+                'allowed' => $publication['allowed'],
+                'reason' => $publication['reason'],
+                'message' => $publication['message'],
+                'available_at' => $publication['available_at'],
+                'wait_seconds' => $publication['wait_seconds'],
+            ],
+            'token_scopes' => $this->context->scopes(),
             'ratio' => $user->ratio(),
             'uploaded' => $user->effectiveUpload(),
             'downloaded' => $user->downloaded,
