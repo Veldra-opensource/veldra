@@ -184,11 +184,11 @@ return static function (TestRunner $test): void {
     $test->assert('dés : partie jouée', $resultat['ok']);
     $test->same('dés : coût de 20', 20, $resultat['cost']);
 
-    // Dés : 2 dés, somme 2-12. Gain 7× la mise (140). Soit -20 (perdu), soit -20 + 140 (gagné).
+    // Dés : 2 dés, somme 2-12. Le 7 paie 5,5× la mise (110). Soit -20 (perdu), soit -20 + 110 (gagné).
     $apresDes = $solde($joueurDes);
     $test->assert(
         'dés : solde mis à jour',
-        $apresDes === 80.0 || $apresDes === 220.0,
+        $apresDes === 80.0 || $apresDes === 190.0,
     );
 
     // --- Roulette ------------------------------------------------------------
@@ -689,11 +689,11 @@ return static function (TestRunner $test): void {
     $test->same('memory : coût de 20', 20, $resultat['cost']);
     $test->assert('memory : 12 cartes', count($resultat['data']['cards']) === 12);
     $test->assert('memory : tentatives 6-15', $resultat['data']['attempts'] >= 6 && $resultat['data']['attempts'] <= 15);
-    $test->assert('memory : multiplier 1-3', $resultat['data']['multiplier'] >= 1.0 && $resultat['data']['multiplier'] <= 3.0);
+    $test->assert('memory : multiplier 0-1,85', $resultat['data']['multiplier'] >= 0.0 && $resultat['data']['multiplier'] <= 1.85);
 
     $apresMem = $solde($joueurMem);
-    // Toujours gagné : reward entre 20 et 60 → solde entre 1000 et 1040.
-    $test->assert('memory : solde cohérent', $apresMem >= 1000.0 && $apresMem <= 1040.0);
+    // Gain entre 0 et 37 (×1,85) → solde entre 980 et 1017.
+    $test->assert('memory : solde cohérent', $apresMem >= 980.0 && $apresMem <= 1017.0);
 
     // --- Bingo ----------------------------------------------------------------
     $joueurBingo = $creer(1000.0);
@@ -765,10 +765,10 @@ return static function (TestRunner $test): void {
     $test->same('tournament : coût de 100', 100, $resultat['cost']);
     $test->assert('tournament : 5 épreuves', count($resultat['data']['results']) === 5);
     $test->assert('tournament : score 0-5', $resultat['data']['score'] >= 0 && $resultat['data']['score'] <= 5);
-    $test->assert('tournament : multiplier = score × 0,8', $resultat['data']['multiplier'] === round($resultat['data']['score'] * 0.8, 2));
+    $test->assert('tournament : multiplicateur du barème', $resultat['data']['multiplier'] == GameService::TOURNAMENT_PAYOUTS[$resultat['data']['score']]);
 
     $apresTourn = $solde($joueurTourn);
-    // Perdu (score < 2) : 900. Gagné : 900 + 100×score×0,8.
+    // Perdu (score < 2) : 900. Sinon 900 + 100 × barème.
     $test->assert('tournament : solde cohérent', $apresTourn === 900.0 || $apresTourn > 900.0);
 
     // --- Solde insuffisant ---------------------------------------------------

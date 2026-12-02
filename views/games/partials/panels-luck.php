@@ -53,7 +53,7 @@ declare(strict_types=1);
                     <button class="games__dice-btn" type="submit" name="choice" value="<?= $i ?>" data-choice="<?= $i ?>"><?= $i ?></button>
                 <?php endfor; ?>
             </div>
-            <p class="games__hint">Deux dés. Pariez sur la somme. Le bon chiffre rapporte 7× la mise.</p>
+            <p class="games__hint">Deux dés. Pariez sur la somme. Plus elle est rare, plus elle rapporte : 5,5× pour le 7, jusqu'à 33× pour 2 ou 12.</p>
         </form>
     </div>
 </section>

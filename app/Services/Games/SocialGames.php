@@ -68,8 +68,9 @@ trait SocialGames
             $coinsWon += random_int(3, 8);
         }
 
-        $multiplier = round($coinsWon * 0.3, 2);
-        $reward = (int) round($cost * $multiplier);
+        // 0,26× par pièce : à 0,3×, les 3,55 pièces moyennes rendaient 106 %.
+        $multiplier = round($coinsWon * 0.26, 2);
+        $reward = (int) floor($cost * $multiplier);
         $gagne = $reward > 0;
 
         return $this->settle(
@@ -140,9 +141,13 @@ trait SocialGames
     }
     /**
      * Tournament : 5 épreuves (pile ou face, dés, crash, plinko, wheel).
-     * Score cumulé. Récompense selon le score final.
-     * Score max = 5 (tout gagné). Gain = cost × score × 0.8.
+     * Score cumulé. Récompense selon le score final (TOURNAMENT_PAYOUTS).
+     *
+     * L'ancien gain (score × 0,8) rendait deux fois la mise en moyenne.
+     * Le barème actuel rend 93,75 %.
      */
+    public const TOURNAMENT_PAYOUTS = [0 => 0, 1 => 0, 2 => 0.5, 3 => 1, 4 => 2, 5 => 5];
+
     private function tournament(int $userId, string $game, int $cost): array
     {
         $events = ['pile-face', 'des', 'crash', 'plinko', 'wheel'];
@@ -155,7 +160,7 @@ trait SocialGames
             if ($win) $score++;
         }
 
-        $multiplier = round($score * 0.8, 2);
+        $multiplier = self::TOURNAMENT_PAYOUTS[$score];
         $reward = (int) round($cost * $multiplier);
         $gagne = $reward > $cost;
 
