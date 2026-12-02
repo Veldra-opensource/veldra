@@ -56,12 +56,17 @@ final class TorrentSubmissionController
 
         $userId = $this->context->requireUserId();
 
-        if (!$this->context->hasScope(ApiTokenService::SCOPE_UPLOAD)) {
+        $publication = $this->eligibility->check($userId);
+
+        // Le staff publie avec n'importe lequel de ses jetons : la portée
+        // protège les comptes ordinaires d'un outil tiers trop entreprenant,
+        // elle n'a pas à bloquer l'équipe du site.
+        if (!$publication['role']['staff'] && !$this->context->hasScope(ApiTokenService::SCOPE_UPLOAD)) {
             return new JsonResponse([
                 'error' => 'portee_insuffisante',
                 'scope' => ApiTokenService::SCOPE_UPLOAD,
-                'message' => 'Ce jeton ne permet pas de publier. Créez un jeton avec la portée '
-                    . '« Publier des torrents » dans Paramètres › Accès.',
+                'message' => 'Ce jeton ne permet pas de publier. Dans Paramètres › Accès, cliquez sur '
+                    . '« Autoriser la publication » à côté de ce jeton.',
             ], 403);
         }
 
@@ -81,8 +86,6 @@ final class TorrentSubmissionController
 
         // Même règle que le site : un « Nouveau membre » attend son passage
         // « Membre » (48 h d'ancienneté). La réponse dit combien de temps.
-        $publication = $this->eligibility->check($userId);
-
         if (!$publication['allowed']) {
             $codeErreur = $publication['reason'] === UploadEligibilityService::NEWCOMER
                 ? 'nouveau_membre'

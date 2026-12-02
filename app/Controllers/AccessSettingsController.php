@@ -144,6 +144,30 @@ final class AccessSettingsController extends Controller
         return $this->redirect('/parametres/acces');
     }
 
+    /**
+     * Accorde ou retire à un jeton existant le droit de publier.
+     */
+    public function toggleUploadScope(Request $request): Response
+    {
+        $accorder = $request->string('upload') === '1';
+
+        try {
+            $this->tokens->setScope(
+                (int) $request->route('id'),
+                $this->userId(),
+                ApiTokenService::SCOPE_UPLOAD,
+                $accorder,
+            );
+            $this->flash('success', $accorder
+                ? 'Ce jeton peut maintenant publier des torrents.'
+                : 'Ce jeton ne peut plus publier de torrents.');
+        } catch (ForbiddenException $refus) {
+            $this->flash('danger', $refus->getMessage());
+        }
+
+        return $this->redirect('/parametres/acces');
+    }
+
     public function revokeToken(Request $request): Response
     {
         try {

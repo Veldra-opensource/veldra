@@ -77,6 +77,9 @@ final class V1Controller
                 'wait_seconds' => $publication['wait_seconds'],
             ],
             'token_scopes' => $this->context->scopes(),
+            // Ce jeton-ci peut-il publier ? Le staff n'a pas besoin de la portée.
+            'token_can_upload' => $publication['role']['staff']
+                || $this->context->hasScope(\AtlasTorrent\Services\ApiTokenService::SCOPE_UPLOAD),
             'ratio' => $user->ratio(),
             'uploaded' => $user->effectiveUpload(),
             'downloaded' => $user->downloaded,

@@ -47,7 +47,7 @@ final class UploadEligibilityService
      *     message: ?string,
      *     available_at: ?string,
      *     wait_seconds: ?int,
-     *     role: array{name: string, label: string}
+     *     role: array{name: string, label: string, staff: bool}
      * }
      */
     public function check(int $userId): array
@@ -62,6 +62,7 @@ final class UploadEligibilityService
         $grade = [
             'name' => (string) ($role['name'] ?? ''),
             'label' => (string) ($role['display_name'] ?? ''),
+            'staff' => (int) ($role['is_staff'] ?? 0) === 1,
         ];
 
         if ($this->permissions->has($userId, self::PERMISSION)) {
@@ -110,7 +111,7 @@ final class UploadEligibilityService
     }
 
     /**
-     * @param array{name: string, label: string} $grade
+     * @param array{name: string, label: string, staff: bool} $grade
      * @return array<string, mixed>
      */
     private function result(bool $allowed, ?string $reason, ?string $message, ?int $at, array $grade): array

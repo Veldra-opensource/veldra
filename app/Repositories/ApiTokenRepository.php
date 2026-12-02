@@ -80,6 +80,25 @@ final class ApiTokenRepository extends Repository
     }
 
     /**
+     * Remplace les portées d'un jeton actif du membre.
+     *
+     * @return bool true si le jeton appartenait bien au membre.
+     */
+    public function updateScopes(int $id, int $userId, string $scopes): bool
+    {
+        $this->connection->execute(
+            'UPDATE `api_tokens` SET `scopes` = :scopes
+             WHERE `id` = :id AND `user_id` = :user_id AND `revoked_at` IS NULL',
+            ['scopes' => $scopes, 'id' => $id, 'user_id' => $userId],
+        );
+
+        return (int) $this->connection->scalar(
+            'SELECT COUNT(*) FROM `api_tokens` WHERE `id` = :id AND `user_id` = :user_id AND `revoked_at` IS NULL',
+            ['id' => $id, 'user_id' => $userId],
+        ) === 1;
+    }
+
+    /**
      * Révoque un jeton.
      *
      * La ligne est conservée : la supprimer permettrait de recréer par hasard

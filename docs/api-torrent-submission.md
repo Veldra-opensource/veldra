@@ -15,7 +15,9 @@ API_UPLOAD_PER_MINUTE=10
 
 ## Jeton avec la portée « upload »
 
-Un jeton ne publie que s’il a été créé avec la case **Publier des torrents** cochée, dans Paramètres › Accès. Cette portée s’appelle `upload` dans l’API. Les jetons créés avant son introduction ne l’ont pas : il faut en créer un nouveau.
+Un jeton ne publie que s’il porte la portée **Publier des torrents** (`upload` dans l’API) : case à cocher à la création, ou bouton **Autoriser la publication** à côté d’un jeton existant, dans Paramètres › Accès. Les jetons créés avant l’introduction de la portée ne l’ont pas : le bouton la leur ajoute sans changer le jeton.
+
+Les comptes du **staff** n’ont pas besoin de cette portée : tous leurs jetons publient.
 
 Le jeton se présente uniquement dans l’en-tête `Authorization: Bearer …`. Pour cette route, l’en-tête `X-Api-Token` et le paramètre `apikey` sont refusés. Le compte doit aussi détenir la permission `torrent.upload`.
 
@@ -25,7 +27,7 @@ Avant de lancer un lot, un outil d’envoi peut vérifier que le compte a le dro
 
 ```json
 {
-  "role": { "name": "newcomer", "label": "Nouveau membre" },
+  "role": { "name": "newcomer", "label": "Nouveau membre", "staff": false },
   "upload": {
     "allowed": false,
     "reason": "nouveau_membre",
@@ -33,14 +35,17 @@ Avant de lancer un lot, un outil d’envoi peut vérifier que le compte a le dro
     "available_at": "2026-12-04T20:15:00+01:00",
     "wait_seconds": 171000
   },
-  "token_scopes": ["upload"]
+  "token_scopes": ["upload"],
+  "token_can_upload": true
 }
 ```
 
 - `upload.allowed` : le compte peut publier maintenant.
 - `upload.reason` : `nouveau_membre` (délai d’ancienneté), `compte_restreint` ou `permission_absente` ; `null` si la publication est permise.
 - `available_at` et `wait_seconds` : quand la publication deviendra possible, seulement pour `nouveau_membre`.
-- `token_scopes` : portées du jeton présenté. Sans `upload`, ce jeton ne pourra pas publier.
+- `token_scopes` : portées du jeton présenté.
+- `token_can_upload` : ce jeton peut publier (portée `upload`, ou compte du staff). S’il vaut `false`, l’envoi répondra `403 portee_insuffisante`.
+- `role.staff` : le grade fait partie de l’équipe du site.
 
 Le passage « Membre » s’applique dès que le délai est écoulé, à la première requête suivante, sans attendre la tâche planifiée.
 
@@ -160,7 +165,7 @@ Hors `applied`, l’avertissement `tmdb_non_applique` est ajouté à `warnings`.
 |---|---|---|
 | `201` | – | `{"id": 123, "status": "pending" ou "active", "warnings": []}` |
 | `401` | `jeton_manquant`, `jeton_invalide` | jeton absent, inconnu ou révoqué |
-| `403` | `portee_insuffisante` | le jeton n’a pas la portée `upload` |
+| `403` | `portee_insuffisante` | le jeton n’a pas la portée `upload` (jamais pour le staff) |
 | `403` | `nouveau_membre` | compte encore « Nouveau membre » ; `available_at`, `wait_seconds` et `message` disent quand il pourra publier |
 | `403` | `publication_interdite` | le compte ne peut pas publier (`reason`), ou pas dans cette catégorie |
 | `404` | `envoi_api_desactive` | fonction désactivée sur l’instance |
