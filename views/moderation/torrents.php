@@ -33,7 +33,7 @@ $SEED_LABELS = [
         <p class="page__subtitle">
             <?= $total === 0
                 ? 'Rien à relire pour le moment.'
-                : e($total) . ' publication' . ($total > 1 ? 's' : '') . ' à relire, la plus ancienne en premier.' ?>
+                : e($total) . ' publication' . ($total > 1 ? 's' : '') . ' à relire : celles en seed d’abord, puis la plus ancienne en premier.' ?>
         </p>
     </div>
 </header>
