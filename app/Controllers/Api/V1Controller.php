@@ -10,8 +10,10 @@ use AtlasTorrent\Core\Exceptions\NotFoundException;
 use AtlasTorrent\Core\Http\Request;
 use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Repositories\UserRepository;
+use AtlasTorrent\Repositories\TorrentAttributeRepository;
 use AtlasTorrent\Repositories\TorrentCategoryRepository;
 use AtlasTorrent\Services\Api\ApiContext;
+use AtlasTorrent\Services\PermissionService;
 use AtlasTorrent\Services\Torrent\AnnounceUrlBuilder;
 use AtlasTorrent\Services\Torrent\TorrentActionService;
 use AtlasTorrent\Services\Torrent\TorrentBrowser;
@@ -43,6 +45,8 @@ final class V1Controller
         private readonly DownloadGuard $downloadGuard,
         private readonly AnnounceUrlBuilder $announce,
         private readonly TorrentCategoryRepository $categories,
+        private readonly TorrentAttributeRepository $attributes,
+        private readonly PermissionService $permissions,
     ) {
     }
 
@@ -127,33 +131,68 @@ final class V1Controller
     /**
      * Catégories du catalogue, dans l'ordre d'affichage.
      *
+     * Chaque catégorie porte ce qu'il faut pour publier par l'API sans
+     * deviner : son identifiant (`category_id` de `POST /api/v1/torrents`),
+     * le droit du porteur d'y publier, et ses groupes d'attributs, obligatoires
+     * ou non, avec l'identifiant de chaque option (`attributes[groupe][]`).
+     *
      * Les catégories adultes sont marquées : le client décide de les montrer
      * ou non, comme le fait le site selon la préférence du membre.
      */
     public function categories(): Response
     {
-        $this->context->requireUserId();
+        $userId = $this->context->requireUserId();
+        $peutPublier = $this->permissions->has($userId, 'torrent.upload');
+        $groupes = $this->attributes->groupsByCategory();
 
-        $aplatir = static function (array $nodes) use (&$aplatir): array {
+        // Une catégorie réservée emporte ses sous-catégories, comme dans le
+        // menu du formulaire de publication.
+        $aplatir = function (array $nodes, bool $parentOuvert) use (&$aplatir, $userId, $groupes): array {
             $plats = [];
 
             foreach ($nodes as $node) {
+                $id = (int) $node['id'];
+                $permission = (string) ($node['upload_permission'] ?? '');
+                $ouverte = $parentOuvert
+                    && ($permission === '' || $this->permissions->has($userId, $permission));
+
                 $plats[] = [
+                    'id' => $id,
                     'slug' => (string) $node['slug'],
                     'name' => (string) $node['name'],
                     'parent' => $node['parent_id'] !== null ? (int) $node['parent_id'] : null,
                     'is_adult' => (bool) ($node['is_adult'] ?? false),
+                    'can_upload' => $ouverte,
+                    'attributes' => array_map(
+                        static fn (array $groupe): array => [
+                            'id' => (int) $groupe['id'],
+                            'slug' => (string) $groupe['slug'],
+                            'name' => (string) $groupe['name'],
+                            'required' => (bool) $groupe['required'],
+                            'multiple' => (bool) $groupe['multiple'],
+                            'field' => 'attributes[' . $groupe['slug'] . '][]',
+                            'options' => array_map(
+                                static fn (array $valeur): array => [
+                                    'id' => (int) $valeur['id'],
+                                    'slug' => (string) $valeur['slug'],
+                                    'name' => (string) $valeur['name'],
+                                ],
+                                $groupe['values'],
+                            ),
+                        ],
+                        $groupes[$id] ?? [],
+                    ),
                 ];
 
                 if (($node['children'] ?? []) !== []) {
-                    $plats = [...$plats, ...$aplatir($node['children'])];
+                    $plats = [...$plats, ...$aplatir($node['children'], $ouverte)];
                 }
             }
 
             return $plats;
         };
 
-        return $this->json(['items' => $aplatir($this->categories->listWithCounts(false))]);
+        return $this->json(['items' => $aplatir($this->categories->listWithCounts(false), $peutPublier)]);
     }
 
     /**

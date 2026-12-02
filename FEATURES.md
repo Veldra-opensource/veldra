@@ -904,14 +904,21 @@ Les applications externes s'authentifient par **jeton d'API personnel**, créé
 et révoqué dans **Réglages → Accès et API**. Le jeton permet d'agir au nom
 d'un membre sans connaître son mot de passe.
 
+Un jeton lit par défaut. La **portée « Publier des torrents »** (`upload`),
+cochée à la création, est la seule qui autorise la publication ; les jetons
+créés avant son introduction ne l'ont pas.
+
 Routes `/api/v1` :
 
 - `GET /moi` — profil du porteur du jeton
 - `GET /derniers` — dernières sorties et exclusivités
-- `GET /categories` — catégories du catalogue
+- `GET /categories` — catégories avec leur id, le droit d'y publier et leurs
+  groupes d'attributs (obligatoires ou non, options avec id)
 - `GET /torrents` — recherche avec filtres
 - `GET /torrents/{id}` — fiche d'un torrent
 - `GET /torrents/{id}/fichier` — téléchargement du `.torrent`
+- `POST /torrents` — publication (désactivée par défaut, portée `upload`,
+  limite d'envois par minute) : voir `docs/api-torrent-submission.md`
 
 L'API interne `/api/internal/*` reste réservée à la communication
 serveur-à-serveur avec Veldra Tracker (TRACKER_ENGINE.md).

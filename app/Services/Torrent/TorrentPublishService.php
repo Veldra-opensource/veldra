@@ -98,6 +98,8 @@ final class TorrentPublishService
                 $duplicate['id'],
                 $duplicate['title'],
                 $duplicate['status'],
+                uploaderId: $duplicate['uploader_id'],
+                infoHash: (string) $metadata['info_hash'],
             );
         }
 

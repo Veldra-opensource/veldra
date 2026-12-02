@@ -21,9 +21,24 @@ final class ApiContext
 {
     private ?int $userId = null;
 
-    public function bind(int $userId): void
+    /** @var array<int, string> */
+    private array $scopes = [];
+
+    /**
+     * @param array<int, string> $scopes Portées accordées au jeton présenté.
+     */
+    public function bind(int $userId, array $scopes = []): void
     {
         $this->userId = $userId;
+        $this->scopes = array_values($scopes);
+    }
+
+    /**
+     * Le jeton présenté porte-t-il cette portée ?
+     */
+    public function hasScope(string $scope): bool
+    {
+        return $this->userId !== null && in_array($scope, $this->scopes, true);
     }
 
     /**
