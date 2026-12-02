@@ -277,7 +277,11 @@ Pages :
   (progression du seed relevée en temps réel, échéances, statuts)
 - staff : `/moderation/hit-and-run` (permission `moderation.warn`) — liste
   filtrable par statut, **infractions par défaut** avec leur sanction, levée
-  des dettes
+  des dettes. Une obligation en cours affiche l'état de seed relevé en direct
+  par le tracker : « En seed » avec le **seed restant** (décompté à la minute
+  dans la page), ou « En attente de seed » si le membre n'a pas de pair en
+  seed actif. Tracker muet : « En cours », sans reste affiché. Les relevés
+  (`seeded-by` par ligne, `users/{id}/torrents` par membre) partent de front.
 
 ---
 

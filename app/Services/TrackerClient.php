@@ -382,6 +382,58 @@ final class TrackerClient
             null,
         );
 
+        return $this->seedStatusFrom($result);
+    }
+
+    /**
+     * État de seed et seed cumulé de plusieurs couples (torrent, membre),
+     * lus de front : une page de modération entière ne coûte que l'appel le
+     * plus lent.
+     *
+     * Le seed cumulé vaut null quand le tracker ne l'a pas fourni (muet, ou
+     * aucune annonce de ce membre sur ce torrent).
+     *
+     * @param array<string, array{torrent_id: int, user_id: int}> $pairs
+     * @return array<string, array{seed: string, seedtime_seconds: int|null}>
+     */
+    public function seedSnapshot(array $pairs): array
+    {
+        $paths = [];
+        $userIds = [];
+
+        foreach ($pairs as $key => $pair) {
+            if ($pair['torrent_id'] > 0 && $pair['user_id'] > 0) {
+                $paths['seed:' . $key] = '/api/internal/torrents/' . $pair['torrent_id'] . '/seeded-by/' . $pair['user_id'];
+                $userIds[$pair['user_id']] = true;
+            }
+        }
+
+        foreach (array_keys($userIds) as $userId) {
+            $paths['user:' . $userId] = '/api/internal/users/' . $userId . '/torrents';
+        }
+
+        $results = $this->transport->getMany($paths);
+        $snapshot = [];
+
+        foreach ($pairs as $key => $pair) {
+            $user = $results['user:' . $pair['user_id']] ?? null;
+            $stats = $user !== null && $user['ok'] ? $this->parser->userTorrentStats($user['body']) : [];
+
+            $snapshot[$key] = [
+                'seed' => isset($results['seed:' . $key]) ? $this->seedStatusFrom($results['seed:' . $key]) : self::SEED_INCONNU,
+                'seedtime_seconds' => isset($stats[$pair['torrent_id']]) ? $stats[$pair['torrent_id']]['seedtime_seconds'] : null,
+            ];
+        }
+
+        return $snapshot;
+    }
+
+    /**
+     * @param array{ok: bool, status: int, body: string} $result
+     * @return self::SEED_ACTIF|self::SEED_ABSENT|self::SEED_INCONNU
+     */
+    private function seedStatusFrom(array $result): string
+    {
         if (!$result['ok']) {
             return self::SEED_INCONNU;
         }
