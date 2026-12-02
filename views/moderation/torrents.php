@@ -163,7 +163,7 @@ $SEED_LABELS = [
                 <li class="hub__recent-item">
                     <strong><?= $view->include('partials.moderation-action', ['action' => $entry['action']]) ?></strong>
                     <span class="muted">
-                        <?= e($entry['staff_name'] ?? 'compte supprimé') ?>
+                        <?= e($entry['staff_name'] ?? ($entry['action'] === 'torrent.auto_rejected' ? 'automatique' : 'compte supprimé')) ?>
                         · <?= e(relative_time((string) $entry['created_at'])) ?>
                     </span>
                     <?php if ($entry['detail'] !== null && $entry['detail'] !== '') : ?>

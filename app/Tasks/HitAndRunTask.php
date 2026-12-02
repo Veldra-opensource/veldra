@@ -29,7 +29,8 @@ final class HitAndRunTask implements Task
 
     public function interval(): int
     {
-        return $this->hitAndRuns->evaluateMinutes() * 60;
+        // Le planificateur compte en minutes.
+        return $this->hitAndRuns->evaluateMinutes();
     }
 
     public function run(): string
