@@ -132,6 +132,43 @@ final class TorrentScreenshotService
     }
 
     /**
+     * Ajoute des images obtenues par le serveur (affiche TMDB), dans la limite
+     * des places restantes : une image en trop est laissée de côté, pas une
+     * raison de refuser une publication déjà faite.
+     *
+     * @param array<int, string> $contents Octets bruts de chaque image.
+     * @return int Nombre d'images ajoutées.
+     * @throws UploadException
+     */
+    public function appendImages(int $torrentId, array $contents): int
+    {
+        $places = $this->maxPerTorrent() - count($this->screenshots->listForTorrent($torrentId));
+        $contents = array_slice(array_values($contents), 0, max(0, $places));
+        $depart = $this->screenshots->nextPosition($torrentId);
+        $ajoutees = 0;
+
+        foreach ($contents as $octets) {
+            $temporaire = tempnam(sys_get_temp_dir(), 'veldra-img-');
+
+            if ($temporaire === false) {
+                throw new UploadException('Impossible de préparer l’image.');
+            }
+
+            try {
+                file_put_contents($temporaire, $octets);
+                $image = $this->optimizer->optimize($temporaire);
+            } finally {
+                @unlink($temporaire);
+            }
+
+            $this->screenshots->attach($torrentId, $image, $depart + $ajoutees);
+            ++$ajoutees;
+        }
+
+        return $ajoutees;
+    }
+
+    /**
      * Captures d'un torrent, dans l'ordre d'affichage.
      *
      * @return array<int, array<string, mixed>>

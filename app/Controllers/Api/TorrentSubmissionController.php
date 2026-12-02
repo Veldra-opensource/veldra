@@ -14,6 +14,7 @@ use AtlasTorrent\Core\Http\JsonResponse;
 use AtlasTorrent\Core\Http\Request;
 use AtlasTorrent\Core\Security\RateLimiter;
 use AtlasTorrent\Services\Api\ApiContext;
+use AtlasTorrent\Services\Api\TmdbEnrichment;
 use AtlasTorrent\Services\ApiTokenService;
 use AtlasTorrent\Services\PermissionService;
 use AtlasTorrent\Services\Torrent\SwarmRefreshService;
@@ -43,6 +44,7 @@ final class TorrentSubmissionController
         private readonly TorrentActionService $actions,
         private readonly SwarmRefreshService $swarm,
         private readonly RateLimiter $limiter,
+        private readonly TmdbEnrichment $tmdb,
     ) {
     }
 
@@ -81,16 +83,23 @@ final class TorrentSubmissionController
             return new JsonResponse(['error' => 'publication_interdite'], 403);
         }
 
+        // Fiche TMDB demandée : interrogée avant la validation, pour qu'une
+        // description laissée vide puisse être remplie par la fiche.
+        $tmdb = $this->tmdb->requested($request)
+            ? $this->tmdb->prepare($request, $userId)
+            : ['overrides' => [], 'images' => [], 'report' => null];
+        $extra = $tmdb['report'] === null ? [] : ['tmdb' => $tmdb['report']];
+
         try {
-            $result = $this->upload->submit($request, $userId);
+            $result = $this->upload->submit($request, $userId, $tmdb['overrides']);
         } catch (ValidationException $error) {
-            return new JsonResponse(['error' => 'champs_invalides', 'fields' => $error->errors()], 422);
+            return new JsonResponse(['error' => 'champs_invalides', 'fields' => $error->errors(), ...$extra], 422);
         } catch (DuplicateTorrentException $doublon) {
             return $this->duplicate($doublon, $userId);
         } catch (ForbiddenException $error) {
             return new JsonResponse(['error' => 'publication_interdite', 'message' => $error->getMessage()], 403);
         } catch (UploadException $error) {
-            return new JsonResponse(['error' => 'envoi_invalide', 'message' => $error->getMessage()], 422);
+            return new JsonResponse(['error' => 'envoi_invalide', 'message' => $error->getMessage(), ...$extra], 422);
         }
 
         $id = $result['id'];
@@ -99,6 +108,17 @@ final class TorrentSubmissionController
             $this->screenshots->append($id, $request->files('screenshots'));
         } catch (Throwable) {
             $warnings[] = 'captures_a_verifier';
+        }
+        if ($tmdb['images'] !== []) {
+            try {
+                $extra['tmdb']['images'] = $this->tmdb->attachImages($id, $tmdb['images']);
+            } catch (Throwable) {
+                $extra['tmdb']['images'] = 0;
+                $warnings[] = 'affiches_tmdb_a_verifier';
+            }
+        }
+        if ($tmdb['report'] !== null && $tmdb['report']['status'] !== 'applied') {
+            $warnings[] = 'tmdb_non_applique';
         }
         try {
             if ($result['pending']) {
@@ -112,7 +132,7 @@ final class TorrentSubmissionController
         }
 
         return new JsonResponse(['id' => $id, 'status' => $result['pending'] ? 'pending' : 'active',
-            'warnings' => $warnings], 201);
+            'warnings' => $warnings, ...$extra], 201);
     }
 
     /**

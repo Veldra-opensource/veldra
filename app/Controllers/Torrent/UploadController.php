@@ -132,7 +132,7 @@ final class UploadController extends Controller
                 'description' => $data['description'],
                 'is_freeleech' => $request->string('is_freeleech') === '1',
                 'is_exclusive' => $request->string('is_exclusive') === '1',
-                'attributes' => (array) ($request->all()['attributes'] ?? []),
+                'attributes' => (array) ($input['attributes'] ?? []),
                 'nfo' => $this->readNfo($request),
                 'tmdb_id' => ($data['tmdb_id'] ?? '') === '' ? null : $data['tmdb_id'],
                 'imdb_id' => ($data['imdb_id'] ?? '') === '' ? null : $data['imdb_id'],
@@ -383,10 +383,17 @@ final class UploadController extends Controller
         return $this->redirect('/torrents/' . $result['id']);
     }
 
-    /** @return array{id: int, pending: bool} */
-    public function submit(Request $request, int $userId): array
+    /**
+     * @param array<string, mixed> $overrides Champs qui remplacent ceux de la requête.
+     * @return array{id: int, pending: bool}
+     */
+    public function submit(Request $request, int $userId, array $overrides = []): array
     {
-        $data = Validator::make($request->all(), [
+        // Champs complétés côté serveur (fiche TMDB de la publication API) :
+        // ils passent par la même validation que ceux du membre.
+        $input = array_replace($request->all(), $overrides);
+
+        $data = Validator::make($input, [
             'title' => 'nullable|string|max:255',
             'category_id' => 'required|integer',
             'team_id' => 'nullable|integer',
@@ -412,7 +419,7 @@ final class UploadController extends Controller
             'description' => $data['description'],
             'is_freeleech' => $request->string('is_freeleech') === '1',
             'is_exclusive' => $request->string('is_exclusive') === '1',
-            'attributes' => (array) ($request->all()['attributes'] ?? []),
+            'attributes' => (array) ($input['attributes'] ?? []),
             'nfo' => $this->readNfo($request),
             'tmdb_id' => $data['tmdb_id'] ?? null,
             'imdb_id' => $data['imdb_id'] ?? null,

@@ -33,4 +33,14 @@ return [
     'tmdb' => [
         'api_key' => Env::get('TMDB_API_KEY', ''),
     ],
+
+    // Fiche TMDB demandée par la publication API (`tmdb_lookup=1`). Le serveur
+    // interroge TMDB avec la clé ci-dessus, jamais transmise au client.
+    // Quota par compte et par heure, plafond global d'appels réels par minute
+    // (la clé est partagée), et durée de cache des réponses.
+    'api' => [
+        'lookups_per_hour' => max(1, (int) Env::get('API_TMDB_LOOKUPS_PER_HOUR', 300)),
+        'calls_per_minute' => max(1, (int) Env::get('API_TMDB_CALLS_PER_MINUTE', 120)),
+        'cache_ttl' => 86400,
+    ],
 ];

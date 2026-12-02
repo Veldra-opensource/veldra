@@ -73,6 +73,61 @@ Requête `multipart/form-data`, une publication par appel.
 | `tmdb_id`, `imdb_id`, `tvdb_id` | non | identifiants de fiche |
 | `nfo` | non | fichier `.nfo` ; à défaut, une fiche est générée |
 | `screenshots[]` | non | captures d’écran |
+| `tmdb_lookup` | non | `1` pour que le site complète l’envoi avec la fiche TMDB (voir plus bas) |
+| `tmdb_type` | non | `movie` ou `tv`, pour orienter la recherche TMDB |
+
+## Fiche TMDB remplie par le site : `tmdb_lookup=1`
+
+Avec `tmdb_lookup=1`, le site interroge TMDB avec sa propre clé, qui n’est jamais transmise au client. Il complète l’envoi comme le bouton « Utiliser cette correspondance » du formulaire web :
+
+- la **description**, si le champ est vide ou absent : titre et année, titre original, synopsis, genres, réalisation ou création, acteurs principaux. Dans ce mode, `description` devient facultative ;
+- `tmdb_id`, `imdb_id` et, pour une série, `tvdb_id`, s’ils sont vides ;
+- le groupe d’attributs **Genre** de la catégorie, si le client n’en a coché aucun ;
+- l’**affiche** et l’**image de fond**, ajoutées après les captures envoyées, dans la limite de captures par torrent.
+
+Ce que le client envoie n’est jamais remplacé. Le titre publié reste celui du client, ou le nom du `.torrent`.
+
+La recherche part du champ `title`, sinon du nom porté par le `.torrent`. Les balises de release (`1080p`, `MULTi`, groupe…) sont retirées et l’année sert de filtre. Le type, film ou série, vient de `tmdb_type`, sinon de la catégorie, sinon des fichiers du torrent. Si `tmdb_id` est fourni, la recherche est sautée et le site lit directement cette fiche (un film, sauf `tmdb_type=tv`). Un client qui a sa propre clé TMDB peut donc trouver l’œuvre lui-même et envoyer `tmdb_id` : il garde le choix de la fiche, et le site télécharge les images. Il peut aussi tout faire lui-même, sans `tmdb_lookup`, et envoyer l’affiche dans `screenshots[]`.
+
+Chaque envoi en mode TMDB est plus long : plusieurs appels à TMDB et le téléchargement des images. Les réponses de TMDB sont gardées en cache 24 heures : une saison envoyée épisode par épisode ne déclenche qu’une seule recherche.
+
+Limites, réglables dans `.env` :
+
+- `API_TMDB_LOOKUPS_PER_HOUR` (300 par défaut) : fiches demandées par compte et par heure, cache compris ;
+- `API_TMDB_CALLS_PER_MINUTE` (120 par défaut) : appels réels à TMDB par minute, tous comptes confondus, pour préserver la clé du site.
+
+La limite de `API_UPLOAD_PER_MINUTE` envois par minute s’applique comme d’habitude : un envoi avec `tmdb_lookup=1` compte pour un.
+
+Une fiche introuvable n’empêche pas la publication. La réponse contient toujours un objet `tmdb` :
+
+```json
+{
+  "id": 124,
+  "status": "pending",
+  "warnings": [],
+  "tmdb": {
+    "status": "applied",
+    "id": 603,
+    "type": "movie",
+    "title": "Matrix",
+    "year": 1999,
+    "imdb_id": "tt0133093",
+    "filled": ["description", "tmdb_id", "imdb_id"],
+    "genres": 2,
+    "images": 2
+  }
+}
+```
+
+| `tmdb.status` | Signification |
+|---|---|
+| `applied` | fiche trouvée ; `filled` liste les champs complétés, `genres` et `images` ce qui a été ajouté |
+| `not_found` | aucune fiche ne correspond |
+| `not_applicable` | ni un film ni une série (musique, jeu, logiciel…) |
+| `quota` | limite horaire du compte atteinte |
+| `unavailable` | pas de clé TMDB sur le site, ou TMDB injoignable |
+
+Hors `applied`, l’avertissement `tmdb_non_applique` est ajouté à `warnings`. Si la description était vide et qu’aucune fiche n’a été trouvée, l’envoi est refusé en `422 champs_invalides`, avec le même objet `tmdb` pour expliquer pourquoi. Le client peut alors renvoyer le fichier avec une description.
 
 ## Réponses
 
@@ -89,7 +144,7 @@ Requête `multipart/form-data`, une publication par appel.
 | `429` | `trop_de_publications` | limite par minute atteinte ; en-tête `Retry-After` |
 | `429` | `trop_de_requetes` | limite générale de 120 requêtes par minute et par jeton |
 
-Un avertissement `captures_a_verifier` ou `synchronisation_tracker_a_verifier` signale que la publication existe mais qu’une étape annexe a échoué : contrôlez la fiche plutôt que de renvoyer le fichier.
+Un avertissement `captures_a_verifier`, `affiches_tmdb_a_verifier` ou `synchronisation_tracker_a_verifier` signale que la publication existe mais qu’une étape annexe a échoué : contrôlez la fiche plutôt que de renvoyer le fichier.
 
 ### Doublons
 

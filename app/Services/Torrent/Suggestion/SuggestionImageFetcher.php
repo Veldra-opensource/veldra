@@ -73,11 +73,30 @@ final class SuggestionImageFetcher
             return null;
         }
 
-        if (!preg_match('#^https://image\.tmdb\.org/t/p/[a-z0-9]+/[a-zA-Z0-9_-]+\.[a-z0-9]+$#i', $url)) {
+        if (!$this->isTmdbImage($url)) {
             return null;
         }
 
         if (!$this->consumeImageQuota($bucket, $limitKey)) {
+            return null;
+        }
+
+        return $this->download($url);
+    }
+
+    /**
+     * Télécharge une image du CDN TMDB, sans quota de session.
+     *
+     * Réservé aux appelants qui bornent eux-mêmes leur débit, comme la
+     * publication par API (quota par compte, voir TmdbLookupService). Les
+     * mêmes garde-fous s'appliquent : hôte unique, type reconnu sur les
+     * octets, taille plafonnée.
+     *
+     * @return array{bytes: string, mime: string, filename: string}|null
+     */
+    public function download(string $url): ?array
+    {
+        if (!$this->isTmdbImage($url)) {
             return null;
         }
 
@@ -104,6 +123,11 @@ final class SuggestionImageFetcher
             'mime' => $mime,
             'filename' => basename((string) parse_url($url, PHP_URL_PATH)),
         ];
+    }
+
+    private function isTmdbImage(string $url): bool
+    {
+        return preg_match('#^https://image\.tmdb\.org/t/p/[a-z0-9]+/[a-zA-Z0-9_-]+\.[a-z0-9]+$#i', $url) === 1;
     }
 
     /**

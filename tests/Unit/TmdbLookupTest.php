@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+use AtlasTorrent\Core\Cache\ArrayCache;
+use AtlasTorrent\Core\Config;
+use AtlasTorrent\Core\Http\HttpClientInterface;
+use AtlasTorrent\Core\Log\Logger;
+use AtlasTorrent\Core\Security\RateLimiter;
+use AtlasTorrent\Services\Torrent\Suggestion\ReleaseNameParser;
+use AtlasTorrent\Services\Torrent\Suggestion\SuggestionFactory;
+use AtlasTorrent\Services\Torrent\TmdbLookupService;
+
+/**
+ * Fiche TMDB interrogée par le serveur pour la publication API.
+ *
+ * Ce qui compte : la bonne fiche est trouvée à partir d'un nom de release, la
+ * clé du site ne sort jamais dans le résultat, le cache évite de rappeler TMDB
+ * pour la même œuvre, et le quota par compte tient.
+ */
+return static function (TestRunner $test): void {
+    $test->suite('Fiche TMDB pour la publication API');
+
+    $basePath = dirname(__DIR__, 2);
+    $config = new Config($basePath . '/config');
+    $config->load();
+    $config->set('suggestions.tmdb.api_key', 'cle-secrete-du-site');
+    $config->set('suggestions.api.lookups_per_hour', 3);
+
+    $http = new class implements HttpClientInterface {
+        /** @var array<string, array{ok: bool, status: int, body: string}> */
+        public array $routes = [];
+
+        /** @var list<string> */
+        public array $urls = [];
+
+        public function get(string $url, array $headers = []): array
+        {
+            $this->urls[] = $url;
+
+            foreach ($this->routes as $needle => $reponse) {
+                if (str_contains($url, $needle)) {
+                    return $reponse;
+                }
+            }
+
+            return ['ok' => false, 'status' => 404, 'body' => ''];
+        }
+
+        public function getMany(array $urls, array $headers = []): array
+        {
+            return array_map(fn (string $url): array => $this->get($url, $headers), $urls);
+        }
+
+        public function post(string $url, array $payload, array $headers = []): array
+        {
+            return ['ok' => false, 'status' => 405, 'body' => ''];
+        }
+
+        public function delete(string $url, array $headers = []): array
+        {
+            return ['ok' => false, 'status' => 405, 'body' => ''];
+        }
+    };
+
+    $ok = static fn (string $body): array => ['ok' => true, 'status' => 200, 'body' => $body];
+
+    $http->routes['search/movie'] = $ok('{"results":[{"id":603,"title":"Matrix"}]}');
+    $http->routes['movie/603'] = $ok(json_encode([
+        'id' => 603,
+        'title' => 'Matrix',
+        'original_title' => 'The Matrix',
+        'release_date' => '1999-03-30',
+        'overview' => 'Un pirate informatique découvre la vraie nature de son monde.',
+        'genres' => [['id' => 28, 'name' => 'Action'], ['id' => 878, 'name' => 'Science-Fiction']],
+        'imdb_id' => 'tt0133093',
+        'poster_path' => '/affiche.jpg',
+        'backdrop_path' => '/fond.jpg',
+        'credits' => [
+            'cast' => [['name' => 'Keanu Reeves'], ['name' => 'Laurence Fishburne']],
+            'crew' => [['name' => 'Lana Wachowski', 'job' => 'Director'], ['name' => 'Quelqu’un', 'job' => 'Producer']],
+        ],
+    ]));
+
+    $limiter = new RateLimiter(new ArrayCache());
+    $service = new TmdbLookupService(
+        $config,
+        $http,
+        new ArrayCache(),
+        $limiter,
+        new ReleaseNameParser(),
+        new SuggestionFactory(),
+        new Logger($basePath . '/storage/logs', 'critical'),
+    );
+
+    $fiche = $service->lookup(1, 'The.Matrix.1999.MULTi.1080p.BluRay.x264-GRP', 'movie');
+
+    $test->same('film trouvé', TmdbLookupService::APPLIED, $fiche['status']);
+    $test->same('id TMDB', 603, $fiche['id'] ?? null);
+    $test->same('id IMDb', 'tt0133093', $fiche['imdb_id'] ?? null);
+    $test->same('année', 1999, $fiche['year'] ?? null);
+    $test->same('genres traduits pour le site', ['Action', 'Science-fiction'], $fiche['genres'] ?? null);
+    $test->same('réalisation', ['Lana Wachowski'], $fiche['crew'] ?? null);
+    $test->same('affiche', 'https://image.tmdb.org/t/p/w500/affiche.jpg', $fiche['poster'] ?? null);
+    $test->assert('balises de release retirées de la recherche', !str_contains($http->urls[0], '1080p'));
+    $test->assert('la clé part bien vers TMDB', str_contains($http->urls[0], 'api_key=cle-secrete-du-site'));
+    $test->assert(
+        'la clé n’apparaît nulle part dans le résultat',
+        !str_contains((string) json_encode($fiche), 'cle-secrete'),
+    );
+
+    $description = $service->description($fiche);
+    $test->assert('description : titre et année', str_contains($description, '**Matrix** (1999)'));
+    $test->assert('description : titre original', str_contains($description, 'The Matrix'));
+    $test->assert('description : synopsis', str_contains($description, 'vraie nature'));
+    $test->assert('description : casting', str_contains($description, 'Keanu Reeves, Laurence Fishburne'));
+    $test->assert('description : assez longue pour être acceptée', mb_strlen($description) >= 20);
+
+    // --- Cache ---------------------------------------------------------------
+    $appels = count($http->urls);
+    $service->lookup(1, 'The.Matrix.1999.MULTi.1080p.BluRay.x264-GRP', 'movie');
+    $test->same('même œuvre : réponse du cache, aucun appel', $appels, count($http->urls));
+
+    // --- Identifiant fourni : pas de recherche ---------------------------------
+    $http->urls = [];
+    $service->lookup(2, 'peu importe', 'movie', 603);
+    $test->assert('id fourni : aucune recherche', array_filter($http->urls, static fn (string $u): bool => str_contains($u, 'search/')) === []);
+
+    // --- Introuvable, hors champ, quota, sans clé ------------------------------
+    $http->routes['search/movie'] = $ok('{"results":[]}');
+    $test->same('rien trouvé', TmdbLookupService::NOT_FOUND, $service->lookup(1, 'Titre.Inexistant.2020', 'movie')['status']);
+    $test->same('musique : hors champ', TmdbLookupService::NOT_APPLICABLE, $service->lookup(2, 'Album', 'music')['status']);
+    $test->same('quota par compte atteint', TmdbLookupService::QUOTA, $service->lookup(1, 'Autre.Film.2021', 'movie')['status']);
+    $test->same('quota propre à chaque compte', TmdbLookupService::NOT_FOUND, $service->lookup(3, 'Autre.Film.2021', 'movie')['status']);
+
+    $http->routes['search/movie'] = ['ok' => false, 'status' => 503, 'body' => ''];
+    $test->same('TMDB en panne : indisponible', TmdbLookupService::UNAVAILABLE, $service->lookup(4, 'Encore.Un.Film', 'movie')['status']);
+
+    $config->set('suggestions.tmdb.api_key', '');
+    $test->same('sans clé : indisponible', TmdbLookupService::UNAVAILABLE, $service->lookup(5, 'Matrix', 'movie')['status']);
+};
