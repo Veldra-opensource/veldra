@@ -360,10 +360,10 @@ return static function (TestRunner $test): void {
     $test->assert('scratch : grille 9 cases', count($resultat['data']['grid']) === 9);
 
     $apresScratch = $solde($joueurScratch);
-    // Soit perdu (-20 → 80), soit gagné (20 × 5 = 100 → 180)
+    // Soit perdu (-20 → 80), soit gagné (20 × 4,5 = 90 → 170)
     $test->assert(
         'scratch : solde cohérent',
-        $apresScratch === 80.0 || $apresScratch === 180.0,
+        $apresScratch === 80.0 || $apresScratch === 170.0,
     );
 
     // --- Blackjack ------------------------------------------------------------
@@ -394,8 +394,8 @@ return static function (TestRunner $test): void {
     $test->assert('wheel : segment 0-7', $resultat['data']['segment'] >= 0 && $resultat['data']['segment'] <= 7);
 
     $apresWheel = $solde($joueurWheel);
-    // ×0 → 75, ×1 → 100 (remboursement), ×1.5 → 113, ×2 → 125, ×3 → 150
-    $test->assert('wheel : solde cohérent', $apresWheel >= 75.0 && $apresWheel <= 150.0);
+    // ×0 → 75, ×1 → 100 (remboursement), ×1.5 → 113, ×2 → 125, ×2.5 → 138
+    $test->assert('wheel : solde cohérent', $apresWheel >= 75.0 && $apresWheel <= 138.0);
 
     // --- Higher / Lower -------------------------------------------------------
     $joueurHl = $creer(100.0);
@@ -426,7 +426,8 @@ return static function (TestRunner $test): void {
     $test->assert('keno : matches 0-5', $resultat['data']['matches'] >= 0 && $resultat['data']['matches'] <= 5);
 
     $apresKeno = $solde($joueurKeno);
-    $test->assert('keno : solde modifié', $apresKeno !== 100.0);
+    // 0-2/5 : 80, 3/5 (mise rendue) : 100, 4/5 (×2,5) : 130, 5/5 (×10) : 280.
+    $test->assert('keno : solde cohérent', in_array($apresKeno, [80.0, 100.0, 130.0, 280.0], true));
 
     // Keno : pas assez de numéros
     $refusKeno = $games->play($joueurKeno, GameCatalog::KENO, '1,2,3');
@@ -654,9 +655,9 @@ return static function (TestRunner $test): void {
     $test->assert('dice ou : multiplier présent', $resultat['data']['multiplier'] > 1.0);
 
     $apresDu = $solde($joueurDu);
-    // over:50 → multiplier 1,98, reward round(10×1,98) = 20.
-    // Perdu : 990. Gagné : 1000 - 10 + 20 = 1010.
-    $test->assert('dice ou : solde cohérent', $apresDu === 990.0 || $apresDu === 1010.0);
+    // over:50 → multiplicateur 0,95 ÷ 0,5 = 1,9, gain floor(10 × 1,9) = 19.
+    // Perdu : 990. Gagné : 1000 - 10 + 19 = 1009.
+    $test->assert('dice ou : solde cohérent', $apresDu === 990.0 || $apresDu === 1009.0);
 
     // Format invalide
     $refusDu = $games->play($joueurDu, GameCatalog::DICE_OU, 'over:99');
