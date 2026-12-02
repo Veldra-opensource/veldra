@@ -678,7 +678,39 @@ return static function (TestRunner $test): void {
         // --- Validation ---------------------------------------------------------------
         $test->assert('la file contient la publication en attente', $publications->countPending() > 0);
 
+        // Déposé il y a deux jours, validé maintenant : c'est la mise en ligne
+        // qui le place en tête du catalogue, pas la date de dépôt.
+        $connection->execute(
+            'UPDATE `torrents` SET `created_at` = NOW() - INTERVAL 2 DAY WHERE `id` = :id',
+            ['id' => $resultat['id']],
+        );
+        $connection->execute(
+            'UPDATE `torrents` SET `published_at` = NOW() - INTERVAL 1 DAY WHERE `id` = :id',
+            ['id' => $conserve['id']],
+        );
+        $test->assert(
+            'une publication en attente n\'a pas de date de mise en ligne',
+            $connection->scalar('SELECT `published_at` FROM `torrents` WHERE `id` = :id', ['id' => $resultat['id']]) === null,
+        );
+
         $validation->approve($resultat['id'], $uploader);
+        $test->assert(
+            'la validation date la mise en ligne à maintenant',
+            (int) $connection->scalar(
+                'SELECT TIMESTAMPDIFF(SECOND, `published_at`, NOW()) FROM `torrents` WHERE `id` = :id',
+                ['id' => $resultat['id']],
+            ) < 60,
+        );
+        $test->same(
+            'validé à l\'instant, il passe devant un torrent publié hier',
+            $resultat['id'],
+            (int) $connection->scalar(
+                "SELECT `id` FROM `torrents`
+                 WHERE `status` = 'active' AND `id` IN (:a, :b)
+                 ORDER BY COALESCE(`published_at`, `created_at`) DESC, `id` DESC LIMIT 1",
+                ['a' => $resultat['id'], 'b' => $conserve['id']],
+            ),
+        );
         $test->same(
             'la validation met le torrent en ligne',
             'active',

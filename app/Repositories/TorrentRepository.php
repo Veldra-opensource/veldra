@@ -68,7 +68,7 @@ final class TorrentRepository extends Repository
         return $this->connection->select(
             $this->listSelect($favoriteClause)
             . ' WHERE ' . $where
-            . ' ORDER BY t.`created_at` DESC, t.`id` DESC'
+            . ' ORDER BY COALESCE(t.`published_at`, t.`created_at`) DESC, t.`id` DESC'
             . ' LIMIT ' . max(1, $limit),
             $bindings + $favoriteBindings,
         );
