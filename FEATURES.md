@@ -918,7 +918,9 @@ Routes `/api/v1` :
 - `GET /torrents/{id}` — fiche d'un torrent
 - `GET /torrents/{id}/fichier` — téléchargement du `.torrent`
 - `POST /torrents` — publication (désactivée par défaut, portée `upload`,
-  limite d'envois par minute) : voir `docs/api-torrent-submission.md`
+  limite d'envois par minute) ; avec `tmdb_lookup=1`, le site complète
+  description, identifiants, genres et affiches depuis TMDB avec sa propre
+  clé : voir `docs/api-torrent-submission.md`
 
 L'API interne `/api/internal/*` reste réservée à la communication
 serveur-à-serveur avec Veldra Tracker (TRACKER_ENGINE.md).

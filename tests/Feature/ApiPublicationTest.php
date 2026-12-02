@@ -9,13 +9,16 @@ use AtlasTorrent\Core\Cache\ArrayCache;
 use AtlasTorrent\Core\Config;
 use AtlasTorrent\Core\Container;
 use AtlasTorrent\Core\Database\Connection;
+use AtlasTorrent\Core\Cache\CacheInterface;
 use AtlasTorrent\Core\Exceptions\DatabaseException;
+use AtlasTorrent\Core\Http\HttpClientInterface;
 use AtlasTorrent\Core\Http\Request;
 use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Core\Security\RateLimiter;
 use AtlasTorrent\Middleware\AuthenticateApiToken;
 use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Services\Api\ApiContext;
+use AtlasTorrent\Services\Api\TmdbEnrichment;
 use AtlasTorrent\Services\ApiTokenService;
 
 /**
@@ -53,7 +56,44 @@ return static function (TestRunner $test): void {
 
     // Compteurs en mémoire : la suite ne doit ni lire ni laisser de traces
     // dans le cache de l'instance.
+    $container->instance(CacheInterface::class, new ArrayCache());
     $container->instance(RateLimiter::class, new RateLimiter(new ArrayCache()));
+
+    // TMDB simulé : aucun appel ne sort sur le réseau.
+    $container->instance(HttpClientInterface::class, new class implements HttpClientInterface {
+        public function get(string $url, array $headers = []): array
+        {
+            $corps = match (true) {
+                str_contains($url, 'search/movie') => ['results' => [['id' => 603, 'title' => 'Matrix']]],
+                str_contains($url, 'movie/603') => [
+                    'id' => 603, 'title' => 'Matrix', 'release_date' => '1999-03-30',
+                    'overview' => 'Un pirate informatique découvre la vraie nature de son monde.',
+                    'genres' => [['id' => 28], ['id' => 878]], 'imdb_id' => 'tt0133093',
+                ],
+                default => null,
+            };
+
+            return $corps === null
+                ? ['ok' => false, 'status' => 404, 'body' => '']
+                : ['ok' => true, 'status' => 200, 'body' => (string) json_encode($corps)];
+        }
+
+        public function getMany(array $urls, array $headers = []): array
+        {
+            return array_map(fn (string $url): array => $this->get($url), $urls);
+        }
+
+        public function post(string $url, array $payload, array $headers = []): array
+        {
+            return ['ok' => false, 'status' => 405, 'body' => ''];
+        }
+
+        public function delete(string $url, array $headers = []): array
+        {
+            return ['ok' => false, 'status' => 405, 'body' => ''];
+        }
+    });
+    $config->set('suggestions.tmdb.api_key', 'cle-de-test');
 
     $creerCompte = static function (string $role) use ($connection): int {
         $username = 'apipub_' . bin2hex(random_bytes(4));
@@ -217,6 +257,74 @@ return static function (TestRunner $test): void {
             403,
             $publier($nouveau, ['upload'])->status(),
         );
+
+        // --- Fiche TMDB demandée par le client -------------------------------
+        $config->set('app.api_upload_per_minute', 100);
+        $films = (int) $connection->scalar('SELECT `id` FROM `torrent_categories` WHERE `slug` = \'films\'');
+        $genres = array_map('intval', array_column($connection->select(
+            'SELECT v.`id` FROM `torrent_attribute_values` v
+             JOIN `torrent_attribute_groups` g ON g.`id` = v.`group_id`
+             WHERE g.`category_id` = :c AND g.`slug` = \'genre\' AND v.`name` IN (\'Action\', \'Science-fiction\')
+             ORDER BY v.`id`',
+            ['c' => $films],
+        ), 'id'));
+
+        $enrichissement = $container->make(TmdbEnrichment::class);
+        $demande = static fn (array $champs): Request => Request::create('POST', '/api/v1/torrents', [], $champs);
+
+        $test->assert('sans tmdb_lookup : rien n’est demandé', !$enrichissement->requested($demande(['category_id' => $films])));
+
+        $prepare = $enrichissement->prepare($demande([
+            'tmdb_lookup' => '1', 'title' => 'The.Matrix.1999.1080p.BluRay-GRP', 'category_id' => (string) $films,
+        ]), $membre);
+        $test->same('fiche trouvée', 'applied', $prepare['report']['status']);
+        $test->same('id TMDB complété', '603', $prepare['overrides']['tmdb_id'] ?? null);
+        $test->same('id IMDb complété', 'tt0133093', $prepare['overrides']['imdb_id'] ?? null);
+        $test->assert('description vide remplie', str_contains($prepare['overrides']['description'] ?? '', 'vraie nature'));
+        $attribues = $prepare['overrides']['attributes']['genre'] ?? [];
+        sort($attribues);
+        $test->same('genres cochés d’après TMDB', $genres, $attribues);
+
+        $garde = $enrichissement->prepare($demande([
+            'tmdb_lookup' => '1', 'title' => 'The.Matrix.1999.1080p.BluRay-GRP', 'category_id' => (string) $films,
+            'description' => 'Ma propre description, assez longue.', 'imdb_id' => 'tt0000001',
+            'attributes' => [$genres[0]],
+        ]), $membre);
+        $test->assert('description du client conservée', !isset($garde['overrides']['description']));
+        $test->assert('id IMDb du client conservé', !isset($garde['overrides']['imdb_id']));
+        $test->assert('genre choisi par le client conservé', !isset($garde['overrides']['attributes']));
+
+        $container->make(ApiContext::class)->bind($membre, ['upload']);
+        $reponse = $container->make(TorrentSubmissionController::class)->store($demande([
+            'tmdb_lookup' => '1', 'title' => 'The.Matrix.1999.1080p.BluRay-GRP', 'category_id' => (string) $films,
+        ]));
+        $test->same(
+            'sans .torrent : la description fournie par TMDB passe la validation, le fichier manque',
+            'envoi_invalide',
+            $corps($reponse)['error'] ?? null,
+        );
+        $test->same('la réponse rend compte de la fiche TMDB', 603, $corps($reponse)['tmdb']['id'] ?? null);
+        $test->assert('la clé TMDB n’est jamais renvoyée', !str_contains($reponse->content(), 'cle-de-test'));
+
+        // --- Affiches ajoutées aux captures, dans la limite par torrent --------
+        $captures = $container->make(\AtlasTorrent\Services\Torrent\TorrentScreenshotService::class);
+        $torrentId = (int) $connection->scalar('SELECT `id` FROM `torrents` ORDER BY `id` LIMIT 1');
+
+        if ($torrentId > 0 && function_exists('imagewebp')) {
+            $avant = array_column($captures->listFor($torrentId), 'filename');
+            $image = imagecreatetruecolor(40, 60);
+            ob_start();
+            imagepng($image);
+            $png = (string) ob_get_clean();
+
+            $places = $captures->maxPerTorrent() - count($avant);
+            $ajoutees = $captures->appendImages($torrentId, array_fill(0, $places + 2, $png));
+            $apres = array_column($captures->listFor($torrentId), 'filename');
+
+            $test->same('affiches : ajoutées jusqu’à la limite, sans erreur', $places, $ajoutees);
+            $test->same('affiches : le plafond par torrent tient', $captures->maxPerTorrent(), count($apres));
+            $captures->remove($torrentId, array_values(array_diff($apres, $avant)));
+        }
     } finally {
         $config->set('app.api_torrent_submission', false);
         $connection->execute('DELETE FROM `api_tokens` WHERE `user_id` IN (:a, :b)', ['a' => $membre, 'b' => $nouveau]);

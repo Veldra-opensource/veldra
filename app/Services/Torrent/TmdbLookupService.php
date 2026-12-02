@@ -1,0 +1,352 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AtlasTorrent\Services\Torrent;
+
+use AtlasTorrent\Core\Cache\CacheInterface;
+use AtlasTorrent\Core\Config;
+use AtlasTorrent\Core\Http\HttpClientInterface;
+use AtlasTorrent\Core\Log\Logger;
+use AtlasTorrent\Core\Security\RateLimiter;
+use AtlasTorrent\Services\Torrent\Suggestion\ReleaseNameParser;
+use AtlasTorrent\Services\Torrent\Suggestion\SuggestionFactory;
+
+/**
+ * Fiche TMDB d'une œuvre, interrogée par le serveur avec la clé du site.
+ *
+ * Sert la publication par API : un outil d'envoi en masse n'a pas de clé
+ * TMDB, et la clé du site ne doit jamais lui être remise. Le serveur fait donc
+ * l'appel à sa place et ne renvoie que le résultat.
+ *
+ * Trois garde-fous, parce que chaque envoi peut coûter plusieurs appels :
+ * - un quota par compte et par heure, et un plafond global par minute pour
+ *   ne pas épuiser la clé du site ;
+ * - un cache des recherches et des fiches : une saison envoyée épisode par
+ *   épisode ne fait qu'une recherche ;
+ * - aucun contenu de requête journalisé (Zero Log), seulement l'hôte et le
+ *   statut d'un appel échoué. L'URL, qui porte la clé, n'est jamais écrite.
+ *
+ * Seuls les films et les séries sont couverts : ce sont les seuls types que
+ * TMDB décrit.
+ */
+final class TmdbLookupService
+{
+    private const API = 'https://api.themoviedb.org/3/';
+
+    /** Statuts du résultat, repris tels quels dans la réponse de l'API. */
+    public const APPLIED = 'applied';
+    public const NOT_FOUND = 'not_found';
+    public const NOT_APPLICABLE = 'not_applicable';
+    public const UNAVAILABLE = 'unavailable';
+    public const QUOTA = 'quota';
+
+    /** Acteurs retenus dans la description. */
+    private const CAST = 6;
+
+    public function __construct(
+        private readonly Config $config,
+        private readonly HttpClientInterface $http,
+        private readonly CacheInterface $cache,
+        private readonly RateLimiter $limiter,
+        private readonly ReleaseNameParser $parser,
+        private readonly SuggestionFactory $factory,
+        private readonly Logger $logger,
+    ) {
+    }
+
+    /**
+     * Cherche l'œuvre et retourne sa fiche.
+     *
+     * @param string $release Nom de la release (titre envoyé ou nom du .torrent).
+     * @param ?string $kind `movie`, `tv`, ou null pour deviner.
+     * @param ?int $tmdbId Identifiant déjà connu : la recherche est sautée.
+     * @return array<string, mixed> `status`, et la fiche quand il vaut `applied`.
+     */
+    public function lookup(int $userId, string $release, ?string $kind, ?int $tmdbId = null): array
+    {
+        if ($this->key() === '') {
+            return ['status' => self::UNAVAILABLE];
+        }
+
+        if ($kind !== null && $kind !== 'movie' && $kind !== 'tv') {
+            return ['status' => self::NOT_APPLICABLE];
+        }
+
+        if (!$this->consumeQuota($userId)) {
+            return ['status' => self::QUOTA];
+        }
+
+        $kinds = $kind !== null ? [$kind] : ['movie', 'tv'];
+
+        foreach ($kinds as $type) {
+            $id = $tmdbId ?? $this->search($type, $release);
+
+            if ($id === false) {
+                return ['status' => self::UNAVAILABLE];
+            }
+
+            if ($id === null) {
+                continue;
+            }
+
+            $details = $this->details($type, $id);
+
+            if ($details === false) {
+                return ['status' => self::UNAVAILABLE];
+            }
+
+            if ($details !== null) {
+                return ['status' => self::APPLIED, ...$this->describe($type, $details)];
+            }
+        }
+
+        return ['status' => self::NOT_FOUND];
+    }
+
+    /**
+     * Identifiant du premier résultat, null si rien, false si TMDB ne répond pas.
+     *
+     * Même stratégie que les suggestions du formulaire : l'année en paramètre
+     * dédié d'abord, puis sans elle, puis en retirant un mot de la fin à chaque
+     * essai (nom de groupe resté collé au titre).
+     */
+    private function search(string $kind, string $release): int|false|null
+    {
+        [$query, $year] = $this->parser->normalize($release, 120);
+
+        if ($query === '') {
+            return null;
+        }
+
+        $yearKey = $kind === 'tv' ? 'first_air_date_year' : 'primary_release_year';
+        $essais = $year !== null ? [[$query, $year]] : [];
+        $mots = preg_split('/\s+/', $query) ?: [];
+
+        for ($i = 0; $i < 4 && $mots !== []; $i++) {
+            $essais[] = [implode(' ', $mots), null];
+            array_pop($mots);
+        }
+
+        foreach ($essais as [$texte, $annee]) {
+            $params = ['query' => $texte, 'language' => 'fr-FR'];
+
+            if ($annee !== null) {
+                $params[$yearKey] = (string) $annee;
+            }
+
+            $reponse = $this->get('search/' . $kind, $params);
+
+            if ($reponse === null) {
+                return false;
+            }
+
+            $premier = $this->factory->results($reponse, 'results')[0] ?? null;
+
+            if ($premier !== null && is_numeric($premier['id'] ?? null)) {
+                return (int) $premier['id'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Fiche complète : synopsis, genres, équipe, identifiants externes.
+     *
+     * @return array<string, mixed>|false|null null si l'identifiant est inconnu.
+     */
+    private function details(string $kind, int $id): array|false|null
+    {
+        $reponse = $this->get($kind . '/' . $id, [
+            'language' => 'fr-FR',
+            'append_to_response' => 'credits,external_ids',
+        ], allowNotFound: true);
+
+        if ($reponse === null) {
+            return false;
+        }
+
+        return isset($reponse['id']) ? $reponse : null;
+    }
+
+    /**
+     * @param array<string, mixed> $d
+     * @return array<string, mixed>
+     */
+    private function describe(string $kind, array $d): array
+    {
+        $titre = trim((string) ($d['title'] ?? $d['name'] ?? ''));
+        $original = trim((string) ($d['original_title'] ?? $d['original_name'] ?? ''));
+        $date = (string) ($d['release_date'] ?? $d['first_air_date'] ?? '');
+        $externes = is_array($d['external_ids'] ?? null) ? $d['external_ids'] : [];
+        $credits = is_array($d['credits'] ?? null) ? $d['credits'] : [];
+
+        $imdb = (string) ($d['imdb_id'] ?? $externes['imdb_id'] ?? '');
+        $tvdb = $externes['tvdb_id'] ?? null;
+
+        $equipe = $kind === 'tv'
+            ? $this->names(is_array($d['created_by'] ?? null) ? $d['created_by'] : [], 3)
+            : $this->names(array_filter(
+                is_array($credits['crew'] ?? null) ? $credits['crew'] : [],
+                static fn (mixed $p): bool => is_array($p) && ($p['job'] ?? '') === 'Director',
+            ), 3);
+
+        return [
+            'id' => (int) $d['id'],
+            'type' => $kind,
+            'title' => $titre,
+            'original_title' => $original !== $titre ? $original : null,
+            'year' => $this->factory->yearOf($date),
+            'overview' => trim((string) ($d['overview'] ?? '')),
+            'genres' => $this->factory->genresOf(array_column(
+                array_filter(is_array($d['genres'] ?? null) ? $d['genres'] : [], 'is_array'),
+                'id',
+            )),
+            'crew_label' => $kind === 'tv' ? 'Création' : 'Réalisation',
+            'crew' => $equipe,
+            'cast' => $this->names(is_array($credits['cast'] ?? null) ? $credits['cast'] : [], self::CAST),
+            'imdb_id' => preg_match('/^tt\d{5,10}$/', $imdb) === 1 ? $imdb : null,
+            'tvdb_id' => is_numeric($tvdb) && (int) $tvdb > 0 ? (int) $tvdb : null,
+            'poster' => $this->factory->imagePath($d['poster_path'] ?? null, 'w500'),
+            'backdrop' => $this->factory->imagePath($d['backdrop_path'] ?? null, 'w780'),
+        ];
+    }
+
+    /**
+     * Description Markdown prête à publier, construite sur la fiche.
+     *
+     * @param array<string, mixed> $fiche Résultat `applied` de lookup().
+     */
+    public function description(array $fiche): string
+    {
+        $lignes = ['**' . $fiche['title'] . '**' . ($fiche['year'] !== null ? ' (' . $fiche['year'] . ')' : '')];
+
+        if ($fiche['original_title'] !== null && $fiche['original_title'] !== '') {
+            $lignes[] = '*Titre original : ' . $fiche['original_title'] . '*';
+        }
+
+        if ($fiche['overview'] !== '') {
+            $lignes[] = $fiche['overview'];
+        }
+
+        $details = array_filter([
+            'Genres' => implode(', ', $fiche['genres']),
+            $fiche['crew_label'] => implode(', ', $fiche['crew']),
+            'Avec' => implode(', ', $fiche['cast']),
+        ], static fn (string $valeur): bool => $valeur !== '');
+
+        if ($details !== []) {
+            $lignes[] = implode("\n", array_map(
+                static fn (string $libelle, string $valeur): string => '- **' . $libelle . ' :** ' . $valeur,
+                array_keys($details),
+                $details,
+            ));
+        }
+
+        $lignes[] = '*Fiche ' . ($fiche['type'] === 'tv' ? 'série' : 'film') . ' renseignée automatiquement depuis TMDB.*';
+
+        return implode("\n\n", $lignes);
+    }
+
+    /**
+     * @param iterable<mixed> $people
+     * @return list<string>
+     */
+    private function names(iterable $people, int $max): array
+    {
+        $noms = [];
+
+        foreach ($people as $personne) {
+            $nom = is_array($personne) ? trim((string) ($personne['name'] ?? '')) : '';
+
+            if ($nom !== '' && !in_array($nom, $noms, true)) {
+                $noms[] = $nom;
+            }
+
+            if (count($noms) >= $max) {
+                break;
+            }
+        }
+
+        return $noms;
+    }
+
+    /**
+     * Appel GET mis en cache. Null si TMDB ne répond pas correctement.
+     *
+     * @param array<string, string> $params
+     * @return array<string, mixed>|null
+     */
+    private function get(string $path, array $params, bool $allowNotFound = false): ?array
+    {
+        ksort($params);
+        $cle = 'tmdb-api:' . hash('sha256', $path . '?' . http_build_query($params));
+        $enCache = $this->cache->get($cle);
+
+        if (is_array($enCache)) {
+            return $enCache;
+        }
+
+        if (!$this->consumeGlobal()) {
+            return null;
+        }
+
+        $result = $this->http->get(self::API . $path . '?' . http_build_query([...$params, 'api_key' => $this->key()]));
+
+        if (!$result['ok'] && !($allowNotFound && $result['status'] === 404)) {
+            $this->logger->warning('Appel TMDB échoué', ['source' => 'api.themoviedb.org', 'status' => $result['status']]);
+
+            return null;
+        }
+
+        $decoded = $result['ok'] ? json_decode($result['body'], true) : [];
+
+        if (!is_array($decoded)) {
+            return null;
+        }
+
+        $this->cache->put($cle, $decoded, max(60, (int) $this->config->get('suggestions.api.cache_ttl', 86400)));
+
+        return $decoded;
+    }
+
+    /**
+     * Une recherche par compte et par envoi, dans la limite horaire.
+     */
+    private function consumeQuota(int $userId): bool
+    {
+        $cle = 'tmdb-lookup:' . $userId;
+        $limite = max(1, (int) $this->config->get('suggestions.api.lookups_per_hour', 300));
+
+        if ($this->limiter->tooManyAttempts($cle, $limite)) {
+            return false;
+        }
+
+        $this->limiter->hit($cle, 3600);
+
+        return true;
+    }
+
+    /**
+     * Plafond global d'appels réels à TMDB par minute, tous comptes confondus :
+     * la clé du site est partagée, son quota aussi.
+     */
+    private function consumeGlobal(): bool
+    {
+        $limite = max(1, (int) $this->config->get('suggestions.api.calls_per_minute', 120));
+
+        if ($this->limiter->tooManyAttempts('tmdb-calls', $limite)) {
+            return false;
+        }
+
+        $this->limiter->hit('tmdb-calls', 60);
+
+        return true;
+    }
+
+    private function key(): string
+    {
+        return (string) $this->config->get('suggestions.tmdb.api_key', '');
+    }
+}
