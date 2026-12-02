@@ -119,6 +119,7 @@ return static function (TestRunner $test): void {
 
     $membre = $creerCompte('member');
     $nouveau = $creerCompte('newcomer');
+    $proprietaire = $creerCompte('owner');
 
     try {
         // --- Portées à la création ------------------------------------------
@@ -142,6 +143,21 @@ return static function (TestRunner $test): void {
             ['id' => $membre, 'n' => 'Lecture seule'],
         );
         $test->same('ancien jeton : aucune portée', [], $tokens->resolve($lecture['token'])['scopes'] ?? null);
+
+        // Un jeton existant reçoit le droit de publier sans être recréé.
+        $idLecture = (int) $connection->scalar(
+            'SELECT `id` FROM `api_tokens` WHERE `user_id` = :id AND `name` = :n',
+            ['id' => $membre, 'n' => 'Lecture seule'],
+        );
+        $tokens->setScope($idLecture, $membre, 'upload', true);
+        $test->same('portée accordée à un jeton existant', ['upload'], $tokens->resolve($lecture['token'])['scopes'] ?? null);
+        $tokens->setScope($idLecture, $membre, 'upload', false);
+        $test->same('portée retirée', [], $tokens->resolve($lecture['token'])['scopes'] ?? null);
+        $test->throws(
+            'le jeton d’un autre compte ne se modifie pas',
+            AtlasTorrent\Core\Exceptions\ForbiddenException::class,
+            static fn () => $tokens->setScope($idLecture, $nouveau, 'upload', true),
+        );
 
         // --- Le middleware transmet la portée -------------------------------
         $authentifier = static function (string $jeton) use ($tokens): ApiContext {
@@ -243,6 +259,17 @@ return static function (TestRunner $test): void {
         $test->same('jeton sans portée upload : 403', 403, $refus->status());
         $test->same('jeton sans portée upload : code explicite', 'portee_insuffisante', $corps($refus)['error'] ?? null);
 
+        // La portée vaut aussi pour le staff : un jeton du propriétaire sans
+        // la portée ne publie pas.
+        $test->same('staff sans portée : refusé aussi', 'portee_insuffisante', $corps($publier($proprietaire, []))['error'] ?? null);
+
+        // La migration 0122 rend la portée aux jetons existants du staff, et à eux seuls.
+        $ancienStaff = $tokens->create($proprietaire, 'Ancien jeton staff');
+        $ancienMembre = $tokens->create($nouveau, 'Ancien jeton membre');
+        (require dirname(__DIR__, 2) . '/database/migrations/0122_grant_upload_scope_to_staff_tokens.php')->up($connection);
+        $test->same('migration : jeton staff existant autorisé', ['upload'], $tokens->resolve($ancienStaff['token'])['scopes'] ?? null);
+        $test->same('migration : jeton non staff inchangé', [], $tokens->resolve($ancienMembre['token'])['scopes'] ?? null);
+
         $vide = $publier($membre, ['upload']);
         $test->same('jeton avec portée : la demande est examinée (422 sans fichier)', 422, $vide->status());
         $test->same('les champs manquants sont détaillés', 'champs_invalides', $corps($vide)['error'] ?? null);
@@ -276,6 +303,13 @@ return static function (TestRunner $test): void {
         $test->same('/moi : grade', 'member', $moi['role']['name'] ?? null);
         $test->same('/moi : peut publier', true, $moi['upload']['allowed'] ?? null);
         $test->same('/moi : portées du jeton', ['upload'], $moi['token_scopes'] ?? null);
+        $test->same('/moi : ce jeton peut publier', true, $moi['token_can_upload'] ?? null);
+
+        $container->make(ApiContext::class)->bind($membre, []);
+        $test->same('/moi : jeton sans portée signalé', false, $corps($container->make(V1Controller::class)->me())['token_can_upload'] ?? null);
+
+        $container->make(ApiContext::class)->bind($proprietaire, []);
+        $test->same('/moi staff : grade staff', true, $corps($container->make(V1Controller::class)->me())['role']['staff'] ?? null);
 
         $container->make(ApiContext::class)->bind($nouveau, []);
         $moiNouveau = $corps($container->make(V1Controller::class)->me());
@@ -364,7 +398,9 @@ return static function (TestRunner $test): void {
         }
     } finally {
         $config->set('app.api_torrent_submission', false);
-        $connection->execute('DELETE FROM `api_tokens` WHERE `user_id` IN (:a, :b)', ['a' => $membre, 'b' => $nouveau]);
-        $connection->execute('DELETE FROM `users` WHERE `id` IN (:a, :b)', ['a' => $membre, 'b' => $nouveau]);
+        foreach ([$membre, $nouveau, $proprietaire] as $compte) {
+            $connection->execute('DELETE FROM `api_tokens` WHERE `user_id` = :id', ['id' => $compte]);
+            $connection->execute('DELETE FROM `users` WHERE `id` = :id', ['id' => $compte]);
+        }
     }
 };
