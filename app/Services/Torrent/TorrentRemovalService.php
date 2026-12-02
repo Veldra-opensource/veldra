@@ -10,6 +10,7 @@ use AtlasTorrent\Repositories\TorrentPublishRepository;
 use AtlasTorrent\Services\HitAndRunService;
 use AtlasTorrent\Services\PermissionService;
 use AtlasTorrent\Services\Staff\ModerationLogService;
+use AtlasTorrent\Services\TrackerClient;
 
 /**
  * Retrait d'une publication du catalogue, ou désengagement de son auteur
@@ -22,6 +23,7 @@ final class TorrentRemovalService
         private readonly PermissionService $permissions,
         private readonly ModerationLogService $log,
         private readonly ?HitAndRunService $hitAndRuns = null,
+        private readonly ?TrackerClient $tracker = null,
     ) {
     }
 
@@ -76,7 +78,7 @@ final class TorrentRemovalService
         if ($sien
             && !$this->permissions->has($userId, 'torrent.delete')
             && (string) $torrent['status'] === 'active'
-            && $seeders > 0
+            && $this->othersSeed($torrent, $torrentId, $userId)
         ) {
             $this->publications->retireUploader($torrentId);
 
@@ -110,5 +112,33 @@ final class TorrentRemovalService
         );
 
         return ['retired' => true, 'kept' => false, 'seeders' => $seeders];
+    }
+
+    /**
+     * Quelqu'un d'autre que l'auteur seede-t-il encore la publication ?
+     *
+     * Le compteur `seeders` inclut l'auteur lui-même : seul seeder, il ferait
+     * conserver « par la communauté » un torrent que personne d'autre ne
+     * partage, mort dès qu'il coupe son client. Son propre seed est donc
+     * retiré du compte quand le tracker le confirme. Tracker muet : sans
+     * preuve, on exige qu'au moins un membre ait fini le téléchargement.
+     *
+     * @param array<string, mixed> $torrent
+     */
+    private function othersSeed(array $torrent, int $torrentId, int $uploaderId): bool
+    {
+        $seeders = (int) ($torrent['seeders'] ?? 0);
+
+        if ($seeders <= 0) {
+            return false;
+        }
+
+        $uploaderSeed = $this->tracker?->seedStatus($torrentId, $uploaderId) ?? TrackerClient::SEED_INCONNU;
+
+        return match ($uploaderSeed) {
+            TrackerClient::SEED_ACTIF => $seeders > 1,
+            TrackerClient::SEED_ABSENT => true,
+            default => (int) ($torrent['times_completed'] ?? 0) > 0,
+        };
     }
 }

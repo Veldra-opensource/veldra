@@ -582,8 +582,10 @@ return static function (TestRunner $test): void {
         $conserve = $publisher->publish($uploader, $unTorrent('conserve'), $champs);
         $crees[] = $conserve['id'];
 
+        // Sans tracker joignable, il faut aussi qu'un membre ait fini le
+        // téléchargement : un seeder qui n'est que l'auteur ne compte pas.
         $connection->execute(
-            'UPDATE `torrents` SET `seeders` = 4 WHERE `id` = :id',
+            'UPDATE `torrents` SET `seeders` = 4, `times_completed` = 2 WHERE `id` = :id',
             ['id' => $conserve['id']],
         );
 
@@ -618,6 +620,23 @@ return static function (TestRunner $test): void {
             ForbiddenException::class,
             static fn () => $removal->remove($conserve['id'], $uploader),
         );
+
+        // --- Retrait : l'auteur est le seul seeder, la release tombe --------------------
+        // Seedée uniquement par son auteur (personne ne l'a jamais complétée) :
+        // la garder « au nom de la communauté » laisserait une fiche morte dès
+        // qu'il coupe son client.
+        $seulSeeder = $publisher->publish($uploader, $unTorrent('seul-seeder'), $champs);
+        $crees[] = $seulSeeder['id'];
+
+        $connection->execute(
+            'UPDATE `torrents` SET `seeders` = 1, `times_completed` = 0 WHERE `id` = :id',
+            ['id' => $seulSeeder['id']],
+        );
+
+        $seul = $removal->remove($seulSeeder['id'], $uploader);
+
+        $test->assert('auteur seul seeder : la release est retirée', $seul['retired']);
+        $test->assert('auteur seul seeder : pas de conservation', !$seul['kept']);
 
         // --- Retrait : plus personne ne seede, la release tombe -----------------------
         $sansSeed = $publisher->publish($uploader, $unTorrent('sans-seed'), $champs);
