@@ -55,7 +55,11 @@ final class CheckMaintenanceMode implements Middleware
             return $next($request);
         }
 
-        if (in_array($request->path(), self::EXEMPT_PATHS, true)) {
+        // L'application mobile gère la maintenance elle-même, en JSON et
+        // d'après le compte du jeton (AuthenticateMobileSession).
+        if (in_array($request->path(), self::EXEMPT_PATHS, true)
+            || str_starts_with($request->path(), '/api/mobile/')
+        ) {
             return $next($request);
         }
 

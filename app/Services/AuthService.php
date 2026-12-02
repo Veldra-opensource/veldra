@@ -116,6 +116,29 @@ final class AuthService
         #[SensitiveParameter] string $password,
         #[SensitiveParameter] string $secretCode,
     ): ?User {
+        $userId = $this->verifyCredentials($username, $password, $secretCode);
+
+        if ($userId === null) {
+            return null;
+        }
+
+        $this->login($userId);
+
+        return $this->users->findById($userId);
+    }
+
+    /**
+     * Vérifie les trois facteurs sans ouvrir de session.
+     *
+     * Sert à l'application mobile, qui reçoit un jeton de session et non un
+     * cookie : la preuve exigée est exactement la même que sur le site, mêmes
+     * hachages, même temps de réponse quel que soit le facteur faux.
+     */
+    public function verifyCredentials(
+        string $username,
+        #[SensitiveParameter] string $password,
+        #[SensitiveParameter] string $secretCode,
+    ): ?int {
         $credentials = $this->credentials->findCredentials($username);
 
         if ($credentials === null) {
@@ -153,9 +176,8 @@ final class AuthService
         }
 
         $this->rehashIfNeeded($credentials['id'], $password, $secretCode, $credentials, $codeHerite);
-        $this->login($credentials['id']);
 
-        return $this->users->findById($credentials['id']);
+        return $credentials['id'];
     }
 
     /**

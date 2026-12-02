@@ -8,6 +8,7 @@ use AtlasTorrent\Core\Database\Connection;
 use AtlasTorrent\Core\Exceptions\ForbiddenException;
 use AtlasTorrent\Core\Security\Hash;
 use AtlasTorrent\Core\Session\SessionFiles;
+use AtlasTorrent\Repositories\MobileSessionRepository;
 use AtlasTorrent\Repositories\UserCredentialRepository;
 use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Validators\CredentialStrength;
@@ -48,6 +49,7 @@ final class AccountRecoveryService
         private readonly RecoveryCodeService $recoveryCodes,
         private readonly Hash $hash,
         private readonly SessionFiles $sessions,
+        private readonly ?MobileSessionRepository $mobileSessions = null,
     ) {
     }
 
@@ -210,6 +212,7 @@ final class AccountRecoveryService
         // session ouverte — exactement ce que le commentaire ci-dessus
         // promettait d'empêcher.
         $this->sessions->forgetUser($userId);
+        $this->mobileSessions?->revokeAllFor($userId);
     }
 
     /**

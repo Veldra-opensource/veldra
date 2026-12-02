@@ -72,6 +72,9 @@ final class RequireAuthentication implements Middleware
     private const EXEMPT_PREFIXES = [
         '/api/internal/',
         '/api/v1/',
+        // Application mobile : jeton de session mobile (AuthenticateMobileSession),
+        // la connexion elle-même exigeant les trois facteurs.
+        '/api/mobile/',
         // Le flux RSS porte sa propre clé dans l'URL : un agrégateur ne peut
         // ni ouvrir de session ni suivre une redirection vers un formulaire.
         '/rss/',

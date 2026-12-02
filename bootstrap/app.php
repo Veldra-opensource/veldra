@@ -250,6 +250,7 @@ return (static function (string $basePath): Application {
             $basePath . '/storage/uploads/avatar',
             $basePath . '/storage/uploads/banner',
             $c->make(\AtlasTorrent\Services\TrackerSyncService::class),
+            $c->make(\AtlasTorrent\Repositories\MobileSessionRepository::class),
         ),
     );
 
