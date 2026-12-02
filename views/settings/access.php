@@ -15,6 +15,8 @@ declare(strict_types=1);
  * @var bool $trackerConfigured
  * @var array<int, array<string, mixed>> $tokens
  * @var int $maxTokens
+ * @var array<string, string> $tokenScopes
+ * @var bool $apiSubmission
  * @var string|null $newToken
  * @var string $section
  * @var string $rssKey
@@ -180,6 +182,10 @@ ob_start();
             <li><span><code>GET /api/v1/torrents</code></span><span>catalogue — <code>q</code>, <code>categorie</code>, <code>freeleech</code>, <code>tri</code>, <code>page</code></span></li>
             <li><span><code>GET /api/v1/torrents/{id}</code></span><span>fiche détaillée et liste des fichiers</span></li>
             <li><span><code>GET /api/v1/torrents/{id}/fichier</code></span><span>le <code>.torrent</code>, avec votre clé</span></li>
+            <li><span><code>GET /api/v1/categories</code></span><span>catégories, avec leurs identifiants et leurs attributs</span></li>
+            <?php if ($apiSubmission) : ?>
+                <li><span><code>POST /api/v1/torrents</code></span><span>publier un torrent — jeton avec la portée « Publier des torrents »</span></li>
+            <?php endif; ?>
         </ul>
 
         <p class="settings__note">
@@ -204,6 +210,9 @@ ob_start();
                         <span class="token-list__meta">
                             <code><?= e($token['prefix']) ?>…</code>
                             · créé <?= e(relative_time($token['created_at'])) ?>
+                            · <?= in_array('upload', $token['scopes'] ?? [], true)
+                                ? 'lecture et publication'
+                                : 'lecture seule' ?>
                         </span>
                     </div>
 
@@ -236,6 +245,18 @@ ob_start();
                        placeholder="À quoi va-t-il servir ?" required>
                 <p class="field__hint">Le nom ne sert qu’à vous : il vous permettra de savoir lequel révoquer.</p>
             </div>
+
+            <?php foreach ($tokenScopes as $scope => $libelle) : ?>
+                <div class="field field--checkbox">
+                    <input class="field__checkbox" type="checkbox" id="token-scope-<?= e($scope) ?>"
+                           name="scopes[]" value="<?= e($scope) ?>">
+                    <label class="field__label" for="token-scope-<?= e($scope) ?>"><?= e($libelle) ?></label>
+                </div>
+            <?php endforeach; ?>
+            <p class="field__hint">
+                Sans case cochée, le jeton ne fait que lire. Ne cochez « Publier des torrents »
+                que pour un outil d’envoi en qui vous avez confiance : il publiera en votre nom.
+            </p>
 
             <div class="form-actions">
                 <button class="button button--primary" type="submit">Créer le jeton</button>

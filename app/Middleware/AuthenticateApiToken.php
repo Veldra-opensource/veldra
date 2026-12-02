@@ -44,15 +44,16 @@ final class AuthenticateApiToken
             return $this->refus(401, 'jeton_manquant', 'Présentez un jeton dans l\'en-tête Authorization.');
         }
 
-        $userId = $this->tokens->authenticate($token);
+        $resolved = $this->tokens->resolve($token);
 
-        if ($userId === null) {
+        if ($resolved === null) {
             return $this->refus(401, 'jeton_invalide', 'Ce jeton est inconnu ou révoqué.');
         }
 
         // Limite par jeton et non par adresse : c'est le jeton qui identifie
         // l'appelant, et deux applications derrière la même adresse ne doivent
         // pas se pénaliser l'une l'autre.
+        $userId = $resolved['user_id'];
         $cle = 'api:' . $userId;
 
         if ($this->limiter->tooManyAttempts($cle, self::PAR_MINUTE)) {
@@ -60,7 +61,7 @@ final class AuthenticateApiToken
         }
 
         $this->limiter->hit($cle, 60);
-        $this->context->bind($userId);
+        $this->context->bind($userId, $resolved['scopes']);
 
         return $next($request);
     }

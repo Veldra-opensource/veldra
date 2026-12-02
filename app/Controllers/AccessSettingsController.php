@@ -59,6 +59,8 @@ final class AccessSettingsController extends Controller
             'trackerConfigured' => $this->announce->isConfigured(),
             'tokens' => $this->tokens->activeFor($userId),
             'maxTokens' => ApiTokenService::MAX_ACTIVE,
+            'tokenScopes' => ApiTokenService::SCOPES,
+            'apiSubmission' => $this->config->get('app.api_torrent_submission', false) === true,
             // Affiché une seule fois, juste après création.
             'newToken' => $this->session->getFlash(self::TOKEN_KEY),
             // Trois clés, trois usages, trois portées. Les réunir ici évite de
@@ -123,7 +125,13 @@ final class AccessSettingsController extends Controller
         ]);
 
         try {
-            $token = $this->tokens->create($this->userId(), (string) $data['name']);
+            // Une case par portée : rien n'est accordé sans être coché.
+            $scopes = $request->all()['scopes'] ?? [];
+            $token = $this->tokens->create(
+                $this->userId(),
+                (string) $data['name'],
+                is_array($scopes) ? array_values($scopes) : [],
+            );
         } catch (ForbiddenException $refus) {
             $this->flash('danger', $refus->getMessage());
 

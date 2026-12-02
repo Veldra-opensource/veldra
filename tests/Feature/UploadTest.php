@@ -447,6 +447,12 @@ return static function (TestRunner $test): void {
             $test->same('le refus porte l’id de l’existant', $resultat['id'], $doublon->torrentId());
             $test->same('le refus porte le titre de l’existant', 'Release membre ' . $graineCommune, $doublon->title());
             $test->same('le refus porte le statut de l’existant', 'pending', $doublon->torrentStatus());
+            $test->same('le refus porte l’auteur de l’existant', $membre, $doublon->uploaderId());
+            $test->same(
+                'le refus porte l’info_hash commun',
+                (string) $connection->scalar('SELECT `info_hash` FROM `torrents` WHERE `id` = :id', ['id' => $resultat['id']]),
+                $doublon->infoHash(),
+            );
         }
 
         $test->assert('le doublon est refusé avec la description de l’existant', $attrape);

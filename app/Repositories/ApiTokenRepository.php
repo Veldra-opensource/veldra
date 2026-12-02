@@ -16,13 +16,23 @@ final class ApiTokenRepository extends Repository
 {
     protected string $table = 'api_tokens';
 
-    public function create(int $userId, string $name, #[SensitiveParameter] string $hash, string $prefix, ?string $ciphertext = null): int
-    {
+    /**
+     * @param string $scopes Portées séparées par des virgules (voir ApiTokenService).
+     */
+    public function create(
+        int $userId,
+        string $name,
+        #[SensitiveParameter] string $hash,
+        string $prefix,
+        ?string $ciphertext = null,
+        string $scopes = '',
+    ): int {
         return $this->insert([
             'user_id' => $userId,
             'name' => $name,
             'token_hash' => $hash,
             'prefix' => $prefix,
+            'scopes' => $scopes,
             'token_ciphertext' => $ciphertext,
         ]);
     }
@@ -37,7 +47,7 @@ final class ApiTokenRepository extends Repository
     public function activeFor(int $userId): array
     {
         return $this->connection->select(
-            'SELECT `id`, `name`, `prefix`, `created_at`, `token_ciphertext`
+            'SELECT `id`, `name`, `prefix`, `scopes`, `created_at`, `token_ciphertext`
              FROM `api_tokens`
              WHERE `user_id` = :user_id AND `revoked_at` IS NULL
              ORDER BY `created_at` DESC',
@@ -54,18 +64,19 @@ final class ApiTokenRepository extends Repository
     }
 
     /**
-     * Compte associé à un jeton présenté, s'il est encore valide.
+     * Compte et portées d'un jeton présenté, s'il est encore valide.
      *
-     * La recherche se fait sur l'empreinte, jamais sur le jeton lui-même.
+     * @return array{user_id: int, scopes: string}|null
      */
-    public function userIdForHash(#[SensitiveParameter] string $hash): ?int
+    public function activeByHash(#[SensitiveParameter] string $hash): ?array
     {
-        $id = $this->connection->scalar(
-            'SELECT `user_id` FROM `api_tokens` WHERE `token_hash` = :hash AND `revoked_at` IS NULL LIMIT 1',
+        $row = $this->connection->selectOne(
+            'SELECT `user_id`, `scopes` FROM `api_tokens`
+             WHERE `token_hash` = :hash AND `revoked_at` IS NULL LIMIT 1',
             ['hash' => $hash],
         );
 
-        return $id === null ? null : (int) $id;
+        return $row === null ? null : ['user_id' => (int) $row['user_id'], 'scopes' => (string) $row['scopes']];
     }
 
     /**

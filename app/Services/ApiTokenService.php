@@ -33,6 +33,19 @@ final class ApiTokenService
     /** Préfixe reconnaissable, pour repérer un jeton égaré dans un fichier. */
     private const PREFIX = 'atlas_';
 
+    /**
+     * Portée qui autorise la publication de torrents (`POST /api/v1/torrents`).
+     *
+     * Lire le catalogue ne demande aucune portée. Publier engage le compte :
+     * le membre doit l'accorder explicitement, jeton par jeton.
+     */
+    public const SCOPE_UPLOAD = 'upload';
+
+    /** Portées connues, avec leur libellé pour la page des réglages. */
+    public const SCOPES = [
+        self::SCOPE_UPLOAD => 'Publier des torrents',
+    ];
+
     public function __construct(
         private readonly ApiTokenRepository $tokens,
         private readonly ?Config $config = null,
@@ -42,9 +55,13 @@ final class ApiTokenService
     /**
      * Crée un jeton et retourne sa valeur en clair.
      *
-     * @return array{token: string, prefix: string}
+     * Une portée inconnue est ignorée plutôt que refusée : elle ne peut
+     * provenir que d'un formulaire forgé, et l'ignorer n'accorde rien.
+     *
+     * @param array<int, string> $scopes
+     * @return array{token: string, prefix: string, scopes: array<int, string>}
      */
-    public function create(int $userId, string $name): array
+    public function create(int $userId, string $name, array $scopes = []): array
     {
         $name = trim($name);
 
@@ -61,10 +78,19 @@ final class ApiTokenService
         $token = self::PREFIX . bin2hex(random_bytes(24));
         $prefix = substr($token, 0, 8);
 
-        $ciphertext = $this->encryption()?->encrypt($token);
-        $this->tokens->create($userId, mb_substr($name, 0, 60), $this->fingerprint($token), $prefix, $ciphertext);
+        $scopes = self::normalizeScopes($scopes);
 
-        return ['token' => $token, 'prefix' => $prefix];
+        $ciphertext = $this->encryption()?->encrypt($token);
+        $this->tokens->create(
+            $userId,
+            mb_substr($name, 0, 60),
+            $this->fingerprint($token),
+            $prefix,
+            $ciphertext,
+            implode(',', $scopes),
+        );
+
+        return ['token' => $token, 'prefix' => $prefix, 'scopes' => $scopes];
     }
 
     /**
@@ -80,6 +106,7 @@ final class ApiTokenService
         foreach ($tokens as &$token) {
             $ciphertext = $token['token_ciphertext'];
             unset($token['token_ciphertext']);
+            $token['scopes'] = self::normalizeScopes(explode(',', (string) ($token['scopes'] ?? '')));
             $token['secret'] = null;
             if ($encryption !== null && is_string($ciphertext)) {
                 try {
@@ -123,13 +150,48 @@ final class ApiTokenService
      */
     public function authenticate(#[SensitiveParameter] string $token): ?int
     {
+        return $this->resolve($token)['user_id'] ?? null;
+    }
+
+    /**
+     * Compte et portées associés à un jeton présenté par une application.
+     *
+     * @return array{user_id: int, scopes: array<int, string>}|null
+     */
+    public function resolve(#[SensitiveParameter] string $token): ?array
+    {
         $token = trim($token);
 
         if ($token === '' || !str_starts_with($token, self::PREFIX)) {
             return null;
         }
 
-        return $this->tokens->userIdForHash($this->fingerprint($token));
+        $row = $this->tokens->activeByHash($this->fingerprint($token));
+
+        if ($row === null) {
+            return null;
+        }
+
+        return [
+            'user_id' => $row['user_id'],
+            'scopes' => self::normalizeScopes(explode(',', $row['scopes'])),
+        ];
+    }
+
+    /**
+     * Ne garde que les portées connues, sans doublon, dans un ordre stable.
+     *
+     * @param array<int|string, mixed> $scopes
+     * @return array<int, string>
+     */
+    private static function normalizeScopes(array $scopes): array
+    {
+        $scopes = array_map(static fn (mixed $scope): string => is_string($scope) ? trim($scope) : '', $scopes);
+
+        return array_values(array_filter(
+            array_keys(self::SCOPES),
+            static fn (string $known): bool => in_array($known, $scopes, true),
+        ));
     }
 
     /**

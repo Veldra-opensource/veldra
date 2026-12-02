@@ -18,6 +18,8 @@ final class DuplicateTorrentException extends UploadException
         private readonly string $title,
         private readonly string $status = 'active',
         string $message = 'Ce torrent existe déjà sur le site.',
+        private readonly ?int $uploaderId = null,
+        private readonly string $infoHash = '',
     ) {
         parent::__construct($message);
     }
@@ -35,5 +37,17 @@ final class DuplicateTorrentException extends UploadException
     public function torrentStatus(): string
     {
         return $this->status;
+    }
+
+    /** Auteur de la publication existante, null si le compte a disparu. */
+    public function uploaderId(): ?int
+    {
+        return $this->uploaderId;
+    }
+
+    /** Empreinte (info_hash v1, en hexadécimal) commune aux deux dépôts. */
+    public function infoHash(): string
+    {
+        return $this->infoHash;
     }
 }
