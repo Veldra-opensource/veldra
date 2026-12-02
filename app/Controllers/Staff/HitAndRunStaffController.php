@@ -23,6 +23,8 @@ use AtlasTorrent\Services\HitAndRunService;
  */
 final class HitAndRunStaffController extends Controller
 {
+    public const TOUS = 'tous';
+
     private const STATUTS = [
         HitAndRunRepository::STATUS_PENDING,
         HitAndRunRepository::STATUS_CLEARED,
@@ -47,15 +49,17 @@ final class HitAndRunStaffController extends Controller
         // « Tous » reste accessible pour l'historique complet.
         $statut = $request->string('statut', HitAndRunRepository::STATUS_EXPIRED);
 
-        if ($statut !== '' && !in_array($statut, self::STATUTS, true)) {
-            $statut = '';
+        // « Tous » a sa propre valeur : sans paramètre, c'est la vue par
+        // défaut (les infractions) qui s'affiche.
+        if (!in_array($statut, self::STATUTS, true)) {
+            $statut = self::TOUS;
         }
 
         $perPage = (int) $this->config->get('site.pagination.hit_and_runs', 15);
         $page = max(1, $request->integer('page', 1) ?? 1);
 
         $data = $this->hitAndRuns->staffOverview(
-            $statut === '' ? null : $statut,
+            $statut === self::TOUS ? null : $statut,
             $page,
             max(1, $perPage),
         );

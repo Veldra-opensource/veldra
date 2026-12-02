@@ -46,7 +46,7 @@ $seedLabels = [
 </header>
 
 <nav class="tabs" aria-label="Filtre par statut">
-    <a class="tabs__link <?= $statut === '' ? 'tabs__link--active' : '' ?>" href="/moderation/hit-and-run">Tous</a>
+    <a class="tabs__link <?= $statut === 'tous' ? 'tabs__link--active' : '' ?>" href="/moderation/hit-and-run?statut=tous">Tous</a>
     <?php foreach ($statuts as $s) : ?>
         <?php [$label] = $labels[$s] ?? [$s, 'neutral']; ?>
         <a class="tabs__link <?= $statut === $s ? 'tabs__link--active' : '' ?>" href="/moderation/hit-and-run?statut=<?= e($s) ?>">
@@ -143,7 +143,7 @@ $seedLabels = [
         'page' => $page,
         'pages' => $data['pages'],
         'url' => '/moderation/hit-and-run',
-        'query' => $statut === '' ? [] : ['statut' => $statut],
+        'query' => ['statut' => $statut],
     ]) ?>
 <?php endif; ?>
 <?php $view->stop(); ?>
