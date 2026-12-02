@@ -10,10 +10,9 @@ use AtlasTorrent\Core\Http\Request;
 use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Core\Session\SessionStore;
 use AtlasTorrent\Core\View\View;
-use AtlasTorrent\Repositories\TorrentPublishRepository;
 use AtlasTorrent\Services\AuthService;
 use AtlasTorrent\Services\Staff\ModerationLogService;
-use AtlasTorrent\Services\Torrent\SeedVerificationService;
+use AtlasTorrent\Services\Torrent\PendingQueueService;
 use AtlasTorrent\Services\Torrent\SwarmRefreshService;
 use AtlasTorrent\Services\Torrent\TorrentActionService;
 use AtlasTorrent\Services\Torrent\TorrentValidationService;
@@ -34,10 +33,9 @@ final class TorrentQueueController extends Controller
         SessionStore $session,
         private readonly AuthService $auth,
         private readonly TorrentValidationService $validation,
-        private readonly TorrentPublishRepository $publications,
         private readonly TorrentActionService $actions,
         private readonly ModerationLogService $log,
-        private readonly SeedVerificationService $seedCheck,
+        private readonly PendingQueueService $queue,
         private readonly SwarmRefreshService $swarm,
     ) {
         parent::__construct($view, $session);
@@ -45,29 +43,18 @@ final class TorrentQueueController extends Controller
 
     public function index(Request $request): Response
     {
-        $page = max(1, (int) $request->query('page', 1));
-        $total = $this->publications->countPending();
-        $items = $this->publications->pending(self::PER_PAGE, ($page - 1) * self::PER_PAGE);
-
-        // Preuve de seed par publication : « soit tu seed, soit on valide
-        // pas ». Le staff voit d'un coup d'œil ce qui peut être tranché.
-        $seeds = [];
-
-        foreach ($items as $item) {
-            $seeds[(int) $item['id']] = $this->seedCheck->status(
-                (int) $item['id'],
-                (int) ($item['uploader_id'] ?? 0),
-            );
-        }
+        // Les publications dont l'auteur seede passent en tête : ce sont les
+        // seules que le staff peut mettre en ligne tout de suite.
+        $file = $this->queue->page(max(1, (int) $request->query('page', 1)), self::PER_PAGE);
 
         return $this->render('moderation.torrents', [
             'title' => 'Torrents en attente',
             'active' => 'torrent-queue',
-            'items' => $items,
-            'seeds' => $seeds,
-            'page' => $page,
-            'pages' => max(1, (int) ceil($total / self::PER_PAGE)),
-            'total' => $total,
+            'items' => $file['items'],
+            'seeds' => $file['seeds'],
+            'page' => $file['page'],
+            'pages' => $file['pages'],
+            'total' => $file['total'],
             // Les décisions récentes accompagnent la file plutôt que l'accueil
             // de la modération : c'est ici qu'on tranche, c'est donc ici que
             // savoir ce qui vient d'être tranché sert à quelque chose.

@@ -41,4 +41,27 @@ final class SeedVerificationService
 
         return $this->tracker->seedStatus($torrentId, $uploaderId);
     }
+
+    /**
+     * Preuve de seed de toute une liste de publications, lue de front.
+     *
+     * @param array<int, int> $uploaderByTorrent Auteur par identifiant de torrent.
+     * @return array<int, string> SEEDE, NON_SEEDE ou INCONNU par torrent.
+     */
+    public function statuses(array $uploaderByTorrent): array
+    {
+        $pairs = [];
+
+        foreach ($uploaderByTorrent as $torrentId => $uploaderId) {
+            $pairs[(string) $torrentId] = ['torrent_id' => (int) $torrentId, 'user_id' => $uploaderId];
+        }
+
+        $statuts = [];
+
+        foreach ($this->tracker->seedStatuses($pairs) as $key => $statut) {
+            $statuts[(int) $key] = $statut;
+        }
+
+        return $statuts;
+    }
 }
