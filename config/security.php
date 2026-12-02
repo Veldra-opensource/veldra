@@ -86,9 +86,10 @@ return [
         "script-src 'self'",
         "style-src 'self'",
         // blob: sert aux aperçus locaux avant envoi (captures d'écran de la
-        // publication) : ces URL désignent un fichier choisi par le membre,
-        // jamais une ressource distante.
-        "img-src 'self' data: blob:",
+        // publication) : ces URL désignent un fichier choisi par le membre.
+        // image.tmdb.org : seul hôte d'images tiers, pour les affiches et
+        // castings des descriptions (SECURITY.md).
+        "img-src 'self' data: blob: https://image.tmdb.org",
         "font-src 'self'",
         "connect-src 'self'",
         "form-action 'self'",

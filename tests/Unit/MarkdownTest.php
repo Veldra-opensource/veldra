@@ -28,6 +28,19 @@ return static function (TestRunner $test): void {
     $test->assert('image externe devenue lien sûr', str_contains($joined, 'href="https://example.com/photo.jpg"'));
     $test->assert('protocole javascript neutralisé', !str_contains($joined, 'javascript:'));
 
+    $tmdb = $markdown->render(
+        "![Affiche](https://image.tmdb.org/t/p/w780/oHTsnadFChkOPfp86qneV4ZpcEM.jpg)\n"
+        . "![](https://image.tmdb.org/t/p/w185/nvbJNwyhIICUFcS4lhxj9mGvL5z.jpg)\n"
+        . "![](https://example.com/photo.jpg)\n"
+        . "![x](https://image.tmdb.org.example.com/t/p/w780/a.jpg)",
+    );
+    $test->assert('image TMDB rendue', str_contains($tmdb, 'src="https://image.tmdb.org/t/p/w780/oHTsnadFChkOPfp86qneV4ZpcEM.jpg" alt="Affiche"'));
+    $test->assert('image TMDB sans texte rendue', str_contains($tmdb, 'src="https://image.tmdb.org/t/p/w185/nvbJNwyhIICUFcS4lhxj9mGvL5z.jpg" alt=""'));
+    $test->assert('image TMDB sans referrer', str_contains($tmdb, 'referrerpolicy="no-referrer"'));
+    $test->same('seules les images TMDB sont chargées', 2, substr_count($tmdb, '<img'));
+    $test->assert('image sans texte d’un autre hôte devenue lien', str_contains($tmdb, '>https://example.com/photo.jpg</a>'));
+    $test->assert('pas de syntaxe brute restante', !str_contains($tmdb, '!['));
+
     $test->suite('Markdown — taille d’affichage');
 
     $sized = $markdown->render(

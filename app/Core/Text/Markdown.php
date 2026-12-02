@@ -9,8 +9,8 @@ namespace AtlasTorrent\Core\Text;
  *
  * Le HTML entrant est échappé en premier : toute balise saisie par un membre
  * devient du texte, et les balises de sortie sont uniquement celles produites
- * ici. Aucune image, aucun script, aucune ressource externe n'est jamais rendue
- * (SECURITY.md).
+ * ici. Aucun script n'est rendu ; la seule ressource externe autorisée est
+ * l'image TMDB (SECURITY.md).
  *
  * Sous-ensemble supporté : titres, listes, citations, code (bloc et en ligne),
  * gras, italique, barré `~~texte~~`, liens `[texte](url)` ou URL nues http(s),
@@ -18,8 +18,9 @@ namespace AtlasTorrent\Core\Text;
  *
  * Règles média (SECURITY.md) :
  * - une image n'est rendue que si elle pointe vers une pièce jointe du forum
- *   (`/uploads/forum/…`) — toute autre URL devient un simple lien, aucune
- *   requête vers un serveur tiers n'est déclenchée par le navigateur ;
+ *   (`/uploads/forum/…`) ou vers TMDB (`https://image.tmdb.org/t/p/…`, choix
+ *   assumé pour les affiches et castings des présentations) — toute autre URL
+ *   devient un simple lien ; une image TMDB est chargée sans referrer ;
  * - la taille d'affichage se choisit dans l'URL : `![alt](url =640)` pour une
  *   largeur, `![alt](url =640x480)` pour les deux dimensions ;
  * - une vidéo n'est intégrée que pour les plateformes de VideoEmbed, via la
@@ -33,8 +34,11 @@ final class Markdown
     /** Largeur/hauteur maximale d'affichage, en pixels. */
     private const MAX_DISPLAY_SIZE = 2000;
 
+    /** Seul hôte d'images tiers autorisé : chemin TMDB d'image, sans requête ni fragment. */
+    private const TMDB_IMAGE_PATTERN = '#^https://image\.tmdb\.org/t/p/[a-z0-9]{1,12}/[A-Za-z0-9_-]{1,64}\.(?:jpg|jpeg|png|webp|svg)$#u';
+
     private const LINK_PATTERN = '#\[([^\]\n]+)\]\(((?:https?://)[^\s)\]]+)\)#u';
-    private const IMAGE_PATTERN = '#!\[([^\]\n]+)\]\(([^\s)]+)(?:\s*=\s*(\d{1,4})(?:x(\d{1,4}))?)?\)#u';
+    private const IMAGE_PATTERN = '#!\[([^\]\n]*)\]\(([^\s)]+)(?:\s*=\s*(\d{1,4})(?:x(\d{1,4}))?)?\)#u';
 
     /** @param array<int, string> $knownUsernames Pseudos canoniques des membres mentionnables. */
     public function __construct(private readonly array $knownUsernames = [])
@@ -354,22 +358,28 @@ final class Markdown
         // Les anciens messages contiennent encore le chemin d'origine.
         $url = preg_replace('#^/uploads/messages/(?=[a-f0-9]{32}\.webp$)#D', '/messages/attachments/', $url) ?? $url;
 
-        if (preg_match('#^/(?:uploads/forum|messages/attachments)/[a-f0-9]{32}\.webp$#D', $url) === 1) {
+        // Pièce jointe du site ou image TMDB, jamais un autre serveur tiers.
+        $isLocal = preg_match('#^/(?:uploads/forum|messages/attachments)/[a-f0-9]{32}\.webp$#D', $url) === 1;
+
+        if ($isLocal || preg_match(self::TMDB_IMAGE_PATTERN, $url) === 1) {
             $size = '';
             $size .= $width !== null ? ' width="' . $width . '"' : '';
             $size .= $height !== null ? ' height="' . $height . '"' : '';
 
             return sprintf(
-                '<img class="markdown__img" src="%s" alt="%s"%s loading="lazy" decoding="async">',
+                '<img class="markdown__img" src="%s" alt="%s"%s loading="lazy" decoding="async"%s>',
                 $this->escape($url),
                 $this->escape($alt),
                 $size,
+                $isLocal ? '' : ' referrerpolicy="no-referrer"',
             );
         }
 
+        $label = $alt !== '' ? $alt : $url;
+
         return $this->isHttpUrl($url)
-            ? $this->link($this->escape($alt), $this->escape($url))
-            : $this->escape($alt);
+            ? $this->link($this->escape($label), $this->escape($url))
+            : $this->escape($label);
     }
 
     private function isHttpUrl(string $url): bool
