@@ -575,7 +575,9 @@ Selon permissions :
 soumise à validation est poussée au tracker **dès l'upload** (statut
 `pending`) : l'auteur peut donc annoncer et mettre son client en seed avant
 même la mise en ligne. La file de modération affiche l'état de seed de
-l'auteur pour chaque publication, et le geste de validation est refusé tant
+l'auteur pour chaque publication et place **en tête** celles dont l'auteur
+seede (puis état inconnu, puis sans seed ; ancienneté dans chaque groupe),
+et le geste de validation est refusé tant
 qu'un pair en seed frais de l'auteur n'est pas visible. Si le tracker est
 muet ou non configuré, la validation est suspendue : on ne valide jamais une
 publication dont le seed n'a pas pu être vérifié. Le hash d'un torrent en

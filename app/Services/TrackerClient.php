@@ -386,6 +386,20 @@ final class TrackerClient
     }
 
     /**
+     * État de seed de plusieurs couples (torrent, membre), lus de front.
+     *
+     * @param array<string, array{torrent_id: int, user_id: int}> $pairs
+     * @return array<string, string> Sous les mêmes clés : SEED_ACTIF, SEED_ABSENT ou SEED_INCONNU.
+     */
+    public function seedStatuses(array $pairs): array
+    {
+        return array_map(
+            static fn (array $etat): string => $etat['seed'],
+            $this->seedSnapshot($pairs, false),
+        );
+    }
+
+    /**
      * État de seed et seed cumulé de plusieurs couples (torrent, membre),
      * lus de front : une page de modération entière ne coûte que l'appel le
      * plus lent.
@@ -394,9 +408,10 @@ final class TrackerClient
      * aucune annonce de ce membre sur ce torrent).
      *
      * @param array<string, array{torrent_id: int, user_id: int}> $pairs
+     * @param bool $withSeedtime Lire aussi le seed cumulé de chaque membre.
      * @return array<string, array{seed: string, seedtime_seconds: int|null}>
      */
-    public function seedSnapshot(array $pairs): array
+    public function seedSnapshot(array $pairs, bool $withSeedtime = true): array
     {
         $paths = [];
         $userIds = [];
@@ -408,7 +423,7 @@ final class TrackerClient
             }
         }
 
-        foreach (array_keys($userIds) as $userId) {
+        foreach ($withSeedtime ? array_keys($userIds) : [] as $userId) {
             $paths['user:' . $userId] = '/api/internal/users/' . $userId . '/torrents';
         }
 

@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AtlasTorrent\Services\Torrent;
+
+use AtlasTorrent\Repositories\TorrentPublishRepository;
+
+/**
+ * File de validation, triée par preuve de seed.
+ *
+ * Seule une publication dont l'auteur seede peut être mise en ligne : le staff
+ * voit donc d'abord celles-là, puis celles dont l'état est inconnu (tracker
+ * muet), puis celles sans seed. Dans chaque groupe, la plus ancienne passe en
+ * premier. Le tri porte sur toute la file (bornée à FILE_MAX), pas seulement
+ * sur la page affichée : sinon une publication prête resterait cachée en
+ * page 3 derrière des pages d'attente.
+ */
+final class PendingQueueService
+{
+    /** Au-delà, les publications les plus récentes ne sont pas triées. */
+    public const FILE_MAX = 500;
+
+    private const RANG = [
+        SeedVerificationService::SEEDE => 0,
+        SeedVerificationService::INCONNU => 1,
+        SeedVerificationService::NON_SEEDE => 2,
+    ];
+
+    public function __construct(
+        private readonly TorrentPublishRepository $publications,
+        private readonly SeedVerificationService $seedCheck,
+    ) {
+    }
+
+    /**
+     * @return array{items: array<int, array<string, mixed>>, seeds: array<int, string>, total: int, pages: int, page: int}
+     */
+    public function page(int $page, int $perPage): array
+    {
+        $refs = $this->publications->pendingRefs(self::FILE_MAX);
+        $total = max(count($refs), $this->publications->countPending());
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $pages));
+
+        $seeds = $this->seedCheck->statuses(array_column($refs, 'uploader_id', 'id'));
+
+        // usort est stable : l'ancienneté reste l'ordre dans chaque groupe.
+        usort($refs, fn (array $a, array $b): int => $this->rang($seeds, $a['id']) <=> $this->rang($seeds, $b['id']));
+
+        $offset = ($page - 1) * $perPage;
+        $ids = array_column(array_slice($refs, $offset, $perPage), 'id');
+
+        // File plus longue que FILE_MAX : les pages suivantes restent dans
+        // l'ordre d'ancienneté.
+        $items = $ids === [] && $offset >= count($refs)
+            ? $this->publications->pending($perPage, $offset)
+            : $this->publications->pendingByIds($ids);
+
+        foreach ($items as $item) {
+            $seeds[(int) $item['id']] ??= $this->seedCheck->status((int) $item['id'], (int) $item['uploader_id']);
+        }
+
+        return [
+            'items' => $items,
+            'seeds' => array_intersect_key($seeds, array_flip(array_map(static fn (array $i): int => (int) $i['id'], $items))),
+            'total' => $total,
+            'pages' => $pages,
+            'page' => $page,
+        ];
+    }
+
+    /**
+     * @param array<int, string> $seeds
+     */
+    private function rang(array $seeds, int $id): int
+    {
+        return self::RANG[$seeds[$id] ?? SeedVerificationService::INCONNU] ?? 1;
+    }
+}
