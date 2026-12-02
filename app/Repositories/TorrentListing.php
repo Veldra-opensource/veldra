@@ -86,7 +86,7 @@ trait TorrentListing
             'seeders' => '(t.`seeders` + t.`public_seeders`) DESC, t.`created_at` DESC',
             'size' => 't.`size_bytes` DESC, t.`created_at` DESC',
             'name' => 't.`title` COLLATE utf8mb4_unicode_ci ASC',
-            default => 't.`created_at` DESC, t.`id` DESC',
+            default => 'COALESCE(t.`published_at`, t.`created_at`) DESC, t.`id` DESC',
         };
 
         if ($orderExtra !== '') {
@@ -224,7 +224,7 @@ trait TorrentListing
         return $this->connection->select(
             $this->listSelect($favoriteClause)
             . ' WHERE ' . $where
-             . ' ORDER BY t.`created_at` DESC, t.`id` DESC
+             . ' ORDER BY COALESCE(t.`published_at`, t.`created_at`) DESC, t.`id` DESC
              LIMIT ' . $limit . ' OFFSET ' . max(0, $offset),
             ['team_id' => $teamId] + $favoriteBindings,
         );

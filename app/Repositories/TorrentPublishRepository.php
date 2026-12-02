@@ -66,13 +66,14 @@ final class TorrentPublishRepository extends Repository
                 `tmdb_id`, `imdb_id`, `tvdb_id`,
                 `description`, `description_rendered`, `nfo`, `nfo_source`,
                 `size_bytes`, `file_count`, `is_freeleech`, `freeleech_until`, `is_exclusive`,
-                `is_public`, `announce_urls`, `status`
+                `is_public`, `announce_urls`, `status`, `published_at`
              ) VALUES (
                 :category_id, :uploader_id, :team_id, :show_uploader, :title, :info_hash,
                 :tmdb_id, :imdb_id, :tvdb_id,
                 :description, :description_rendered, :nfo, :nfo_source,
                 :size_bytes, :file_count, :is_freeleech, :freeleech_until, :is_exclusive,
-                :is_public, :announce_urls, :status
+                :is_public, :announce_urls, :status,
+                IF(:published = \'active\', NOW(), NULL)
              )',
             [
                 'category_id' => $data['category_id'],
@@ -96,6 +97,7 @@ final class TorrentPublishRepository extends Repository
                 'is_public' => $data['is_public'] ? 1 : 0,
                 'announce_urls' => $data['announce_urls'] === [] ? null : json_encode($data['announce_urls']),
                 'status' => $data['status'],
+                'published' => $data['status'],
             ],
         );
 
@@ -185,9 +187,14 @@ final class TorrentPublishRepository extends Repository
 
     public function setStatus(int $torrentId, string $status): void
     {
+        // La mise en ligne date le torrent dans le catalogue : validé
+        // aujourd'hui, il passe en tête même s'il a été déposé avant.
         $this->connection->execute(
-            'UPDATE `torrents` SET `status` = :status WHERE `id` = :id',
-            ['status' => $status, 'id' => $torrentId],
+            "UPDATE `torrents`
+             SET `published_at` = IF(:active = 'active' AND `status` <> 'active', NOW(), `published_at`),
+                 `status` = :status
+             WHERE `id` = :id",
+            ['active' => $status, 'status' => $status, 'id' => $torrentId],
         );
     }
 
