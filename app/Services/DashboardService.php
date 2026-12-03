@@ -31,10 +31,6 @@ final class DashboardService
     /** Nombre de suggestions affichées sur le tableau de bord. */
     private const SUGGESTIONS = 6;
 
-    /** Paliers d'appréciation du ratio. */
-    private const RATIO_BON = 1.0;
-    private const RATIO_MOYEN = 0.4;
-
     public function __construct(
         private readonly RoleRepository $roles,
         private readonly NotificationService $notifications,
@@ -177,8 +173,8 @@ final class DashboardService
 
         [$state, $label] = match (true) {
             $value >= 2.0 => ['bon', 'Excellent'],
-            $value >= self::RATIO_BON => ['bon', 'Bon'],
-            $value >= self::RATIO_MOYEN => ['moyen', 'À surveiller'],
+            $value >= User::RATIO_GOOD => ['bon', 'Bon'],
+            $value >= User::RATIO_FAIR => ['moyen', 'À surveiller'],
             default => ['faible', 'Insuffisant'],
         };
 
