@@ -109,6 +109,11 @@ return static function (TestRunner $test): void {
             return $application->handle(Request::create('POST', '/application/ouvrir-session', [], ['code' => $code], $server));
         };
 
+        $parAdresse = $application->handle(Request::create('POST', '/api/v1/application/session-site', ['apikey' => $donnees['token']], [], [
+            'HTTP_ACCEPT' => 'application/json', 'REMOTE_ADDR' => '203.0.113.' . random_int(1, 254),
+        ]));
+        $test->same('jeton dans l’adresse (apikey) : refusé', 401, $parAdresse->status());
+
         $reponse = $siteCode($donnees['token']);
         $test->same('code d’ouverture délivré', 200, $reponse->status());
         $code = (string) ($json($reponse)['code'] ?? '');

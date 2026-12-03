@@ -20,6 +20,7 @@ use AtlasTorrent\Services\AppSiteLoginService;
 use AtlasTorrent\Services\PermissionService;
 use AtlasTorrent\Services\Staff\MaintenanceService;
 use AtlasTorrent\Services\AuthService;
+use AtlasTorrent\Services\LoginSuccessLimit;
 use AtlasTorrent\Services\LoginThrottle;
 
 /**
@@ -44,6 +45,7 @@ final class AppAuthorizationController extends Controller
         private readonly ApiContext $context,
         private readonly MaintenanceService $maintenance,
         private readonly PermissionService $permissions,
+        private readonly LoginSuccessLimit $successLimit,
     ) {
         parent::__construct($view, $session);
     }
@@ -153,9 +155,18 @@ final class AppAuthorizationController extends Controller
      * portée `site`, choisie par le membre : une session du site donne plus
      * de droits que le jeton seul.
      */
-    public function siteCode(): Response
+    public function siteCode(Request $request): Response
     {
         $userId = $this->context->userId() ?? throw new ForbiddenException();
+
+        // Jeton exigé dans l'en-tête Authorization : jamais par `apikey` dans
+        // une adresse (Torznab), qui finit dans des historiques et des logs.
+        if (!str_starts_with(trim((string) $request->header('Authorization')), 'Bearer ')) {
+            return new JsonResponse([
+                'error' => 'jeton_entete',
+                'message' => 'Présentez le jeton dans l’en-tête Authorization.',
+            ], 401);
+        }
 
         if (!$this->context->hasScope(ApiTokenService::SCOPE_SITE)) {
             return new JsonResponse([
@@ -189,6 +200,10 @@ final class AppAuthorizationController extends Controller
             throw new ForbiddenException('Ouverture réservée à Veldra Upload.');
         }
 
+        if ($this->throttle->originBlocked($request)) {
+            throw new ForbiddenException('Trop de tentatives. Réessayez dans quelques minutes.');
+        }
+
         $userId = $this->siteLogins->consume($request->string('code'));
 
         if ($userId === null) {
@@ -200,6 +215,21 @@ final class AppAuthorizationController extends Controller
 
         if ($this->maintenance->isMaintenance() && !$this->permissions->has($userId, 'admin.access')) {
             $this->flash('warning', 'Le site est en maintenance. Réessayez dans un moment.');
+
+            return $this->redirect('/connexion');
+        }
+
+        $user = $this->users->findById($userId);
+
+        if ($user === null || $user->isPreview) {
+            throw new ForbiddenException('Ce compte ne peut pas être ouvert ainsi.');
+        }
+
+        // Même plafond de connexions réussies que le formulaire (anti-scraper).
+        $this->successLimit->record($user->username);
+
+        if ($this->successLimit->exceeded($user->username)) {
+            $this->flash('warning', 'Trop de connexions réussies récemment. Réessayez dans un moment.');
 
             return $this->redirect('/connexion');
         }
