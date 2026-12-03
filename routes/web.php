@@ -531,7 +531,6 @@ $router->group(
 
         // Utilisateurs.
         $router->get('/utilisateurs', [AdminUsersController::class, 'index'])->setName('admin.users');
-        $router->get('/utilisateurs/recherche', [AdminUsersController::class, 'quickSearch'])->setName('admin.users.quick-search');
         $router->get('/utilisateurs/{id:\d+}', [AdminUsersController::class, 'show'])->setName('admin.users.show');
         $router->post('/utilisateurs/{id:\d+}/supprimer', [AdminUsersController::class, 'deleteAccount'])->setName('admin.users.delete');
         $router->post('/utilisateurs/{id:\d+}/module/interdire', [AdminUsersController::class, 'banModule'])->setName('admin.users.ban-module');

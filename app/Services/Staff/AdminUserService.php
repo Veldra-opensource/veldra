@@ -123,20 +123,6 @@ final class AdminUserService
     }
 
     /**
-     * Résout un pseudo vers l'identifiant du dossier, si le membre existe.
-     *
-     * Sert la recherche rapide de la barre supérieure : un clic doit mener au
-     * dossier, pas à une liste qu'il faudrait encore filtrer. Si le pseudo est
-     * inconnu ou vide, la liste filtrée fait foi.
-     */
-    public function quickSearch(string $query): ?int
-    {
-        $query = mb_substr(trim($query), 0, 32);
-
-        return $query === '' ? null : $this->users->findByUsername($query)?->id;
-    }
-
-    /**
      * Dossier d'un membre : compte, rôle, stats, restrictions, avertissements
      * et notes internes.
      *
