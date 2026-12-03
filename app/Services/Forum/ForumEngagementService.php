@@ -61,7 +61,13 @@ final class ForumEngagementService
             if ($this->reactions->has($postId, $userId, $reaction)) {
                 $this->reactions->remove($postId, $userId, $reaction);
                 $this->reactions->adjustLikeCount($postId, -1);
-                $this->reputation->revokeReaction($authorId, $userId, $postId);
+
+                // La réputation est comptée une fois par membre et par message
+                // (clé unique du registre) : retirer « Merci » ne doit pas
+                // reprendre le point d'un « J'aime » toujours posé.
+                if (!$this->reactions->hasAny($postId, $userId)) {
+                    $this->reputation->revokeReaction($authorId, $userId, $postId);
+                }
 
                 return false;
             }

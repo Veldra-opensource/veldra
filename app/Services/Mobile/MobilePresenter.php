@@ -189,7 +189,8 @@ final class MobilePresenter
      */
     public function topic(array $topic, array $thread): array
     {
-        $mine = array_map('intval', array_keys(array_filter((array) ($thread['my_reactions'] ?? []))));
+        $mine = (array) ($thread['my_reactions'] ?? []);
+        $counts = (array) ($thread['reaction_counts'] ?? []);
 
         return [
             'id' => (int) $topic['id'],
@@ -203,8 +204,10 @@ final class MobilePresenter
             'author_role_color' => (string) ($p['author_role_color'] ?? ''),
             'author_level' => (int) ($p['author_level'] ?? 0),
             'content_html' => (string) ($p['content_rendered'] ?? ''),
-            'likes' => (int) ($p['like_count'] ?? 0),
-            'liked' => in_array((int) $p['id'], $mine, true),
+            // L'application ne propose que « J'aime » : les autres réactions
+            // ne doivent ni gonfler ce compteur ni l'allumer.
+            'likes' => (int) ($counts[(string) $p['id']]['like'] ?? 0),
+            'liked' => in_array('like', (array) ($mine[(string) $p['id']] ?? []), true),
             'edited' => (bool) ($p['is_edited'] ?? false),
             'created_at' => (string) ($p['created_at'] ?? ''),
         ]);

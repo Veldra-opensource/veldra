@@ -419,22 +419,15 @@ function initReactions() {
                 }
 
                 const data = await response.json();
-                const post = form.closest('.post');
+                // Les réactions sont indépendantes : seul le bouton cliqué change.
+                const count = button.querySelector('[data-reaction-count]');
 
-                post?.querySelectorAll('[data-reaction-count]').forEach((count) => {
-                    count.textContent = String(data.count ?? 0);
-                });
-
-                // Une seule réaction active par message : on nettoie les autres.
-                post?.querySelectorAll('[data-reaction]').forEach((other) => {
-                    other.classList.remove('reaction--active');
-                    other.setAttribute('aria-pressed', 'false');
-                });
-
-                if (data.active) {
-                    button.classList.add('reaction--active');
-                    button.setAttribute('aria-pressed', 'true');
+                if (count) {
+                    count.textContent = String(data.counts?.[reaction] ?? 0);
                 }
+
+                button.classList.toggle('reaction--active', Boolean(data.active));
+                button.setAttribute('aria-pressed', data.active ? 'true' : 'false');
             } catch {
                 window.location.reload();
             }
