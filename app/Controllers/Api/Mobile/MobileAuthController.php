@@ -210,7 +210,13 @@ final class MobileAuthController
 
     public function me(): Response
     {
-        return new JsonResponse(['user' => $this->profile($this->context->requireUserId())]);
+        $userId = $this->context->requireUserId();
+
+        // Une session mobile valide prouve l'usage de l'application : les
+        // membres connectés avant l'arrivée des succès reçoivent le leur.
+        $this->achievements->unlock($userId, MobileAchievementService::FIRST_LOGIN);
+
+        return new JsonResponse(['user' => $this->profile($userId)]);
     }
 
     /**
