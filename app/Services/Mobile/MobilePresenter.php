@@ -32,7 +32,11 @@ final class MobilePresenter
             'seeders' => (int) ($t['seeders'] ?? 0),
             'leechers' => (int) ($t['leechers'] ?? 0),
             'completed' => (int) ($t['times_completed'] ?? 0),
-            'freeleech' => (bool) ($t['freeleech_active'] ?? $t['is_freeleech'] ?? false),
+            // Freeleech propre au torrent. Pendant un freeleech global, le site
+            // marque toutes les lignes (`freeleech_active`) et l'annonce par
+            // un bandeau : l'application fait de même (`freeleech_event`)
+            // plutôt que d'afficher le badge sur chaque torrent.
+            'freeleech' => (bool) ($t['is_freeleech'] ?? false) && !isset($t['freeleech_active']),
             'exclusive' => (bool) ($t['is_exclusive'] ?? false),
             'favorite' => (bool) ($t['is_favorite'] ?? false),
             'uploader' => $retired ? null : ($t['uploader_name'] ?? null),
@@ -80,6 +84,8 @@ final class MobilePresenter
                 'author' => (string) ($c['username'] ?? ''),
                 'content_html' => (string) ($c['content_rendered'] ?? ''),
                 'votes' => (int) ($c['vote_count'] ?? 0),
+                'voted' => isset($detail['commentVotes'][(string) $c['id']]),
+                'parent_id' => isset($c['parent_id']) ? (int) $c['parent_id'] : null,
                 'reply' => ($c['parent_id'] ?? null) !== null,
                 'created_at' => (string) ($c['created_at'] ?? ''),
             ]),
@@ -171,6 +177,7 @@ final class MobilePresenter
     {
         return $this->page($listing, static fn (array $t): array => [
             'id' => (int) $t['id'],
+            'forum' => isset($t['forum_name']) ? (string) $t['forum_name'] : null,
             'title' => (string) $t['title'],
             'pinned' => (bool) ($t['is_pinned'] ?? false),
             'locked' => (bool) ($t['is_locked'] ?? false),
@@ -192,11 +199,16 @@ final class MobilePresenter
         $mine = (array) ($thread['my_reactions'] ?? []);
         $counts = (array) ($thread['reaction_counts'] ?? []);
 
+        $solution = isset($topic['solution_post_id']) ? (int) $topic['solution_post_id'] : null;
+
         return [
             'id' => (int) $topic['id'],
             'title' => (string) $topic['title'],
             'locked' => (bool) ($topic['is_locked'] ?? false),
             'pinned' => (bool) ($topic['is_pinned'] ?? false),
+            'subscribed' => (bool) ($thread['subscribed'] ?? false),
+            'can_moderate' => (bool) ($thread['can_moderate'] ?? false),
+            'solution_post_id' => $solution,
         ] + $this->page($thread, static fn (array $p): array => [
             'id' => (int) $p['id'],
             'author' => (string) ($p['author_name'] ?? ''),
@@ -204,10 +216,15 @@ final class MobilePresenter
             'author_role_color' => (string) ($p['author_role_color'] ?? ''),
             'author_level' => (int) ($p['author_level'] ?? 0),
             'content_html' => (string) ($p['content_rendered'] ?? ''),
+            'content' => ($p['can_edit'] ?? false) ? (string) ($p['content'] ?? '') : null,
             // L'application ne propose que « J'aime » : les autres réactions
             // ne doivent ni gonfler ce compteur ni l'allumer.
             'likes' => (int) ($counts[(string) $p['id']]['like'] ?? 0),
             'liked' => in_array('like', (array) ($mine[(string) $p['id']] ?? []), true),
+            'first' => (bool) ($p['is_first'] ?? false),
+            'solution' => (int) $p['id'] === $solution,
+            'can_edit' => (bool) ($p['can_edit'] ?? false),
+            'can_delete' => (bool) ($p['can_delete'] ?? false),
             'edited' => (bool) ($p['is_edited'] ?? false),
             'created_at' => (string) ($p['created_at'] ?? ''),
         ]);

@@ -161,6 +161,19 @@ final class NotificationService
         return true;
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function clock(): string
+    {
+        return $this->notifications->now();
+    }
+
+    public function unreadSince(int $userId, string $since, int $limit = 20): array
+    {
+        return $this->notifications->unreadSince($userId, $since, $limit);
+    }
+
     public function markAllRead(int $userId): void
     {
         $this->notifications->markAllRead($userId);

@@ -33,12 +33,12 @@ final class MobileSessionRepository extends Repository
      * Un compte supprimé n'a plus de session, même si la ligne vit encore le
      * temps que la suppression se propage.
      *
-     * @return array{id: int, user_id: int}|null
+     * @return array{id: int, user_id: int, elevated: bool}|null
      */
     public function activeByHash(#[SensitiveParameter] string $hash): ?array
     {
         $row = $this->connection->selectOne(
-            'SELECT s.`id`, s.`user_id`
+            'SELECT s.`id`, s.`user_id`, (s.`elevated_until` IS NOT NULL AND s.`elevated_until` > NOW()) AS `elevated`
              FROM `mobile_sessions` s
              INNER JOIN `users` u ON u.`id` = s.`user_id` AND u.`deleted_at` IS NULL
              WHERE s.`token_hash` = :hash AND s.`revoked_at` IS NULL AND s.`expires_at` > NOW()
@@ -46,7 +46,11 @@ final class MobileSessionRepository extends Repository
             ['hash' => $hash],
         );
 
-        return $row === null ? null : ['id' => (int) $row['id'], 'user_id' => (int) $row['user_id']];
+        return $row === null ? null : [
+            'id' => (int) $row['id'],
+            'user_id' => (int) $row['user_id'],
+            'elevated' => (bool) $row['elevated'],
+        ];
     }
 
     /**
@@ -85,6 +89,26 @@ final class MobileSessionRepository extends Repository
              ORDER BY `created_at` ASC, `id` ASC
              LIMIT 1',
             ['user_id' => $userId],
+        );
+    }
+
+    /**
+     * Marque la session comme vérifiée pour l'administration jusqu'à `$until`.
+     */
+    public function elevate(int $id, int $userId, string $until): void
+    {
+        $this->connection->execute(
+            'UPDATE `mobile_sessions` SET `elevated_until` = :until
+             WHERE `id` = :id AND `user_id` = :user_id AND `revoked_at` IS NULL',
+            ['until' => $until, 'id' => $id, 'user_id' => $userId],
+        );
+    }
+
+    public function dropElevation(int $id, int $userId): void
+    {
+        $this->connection->execute(
+            'UPDATE `mobile_sessions` SET `elevated_until` = NULL WHERE `id` = :id AND `user_id` = :user_id',
+            ['id' => $id, 'user_id' => $userId],
         );
     }
 

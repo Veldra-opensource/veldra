@@ -62,6 +62,7 @@ anti-flood, 500 caractères, mentions.
 | POST | `/chat/messages/{id}/supprimer` | — |
 | POST | `/chat/messages/{id}/signaler` | `reason` |
 | POST | `/chat/membres/{id}/silence` | `hours` (modérateurs) |
+| POST | `/chat/membres/{id}/silence/lever` | — (modérateurs) |
 
 ## Accueil, catalogue, favoris
 
@@ -75,6 +76,10 @@ pour commenter, `torrent.download` pour le `.torrent`.
 | GET | `/torrents/{id}` | Fiche : description (`description_html`), attributs, fichiers, captures, commentaires (`page`) |
 | POST | `/torrents/{id}/favori` | Ajoute ou retire des favoris (`favorite` dit l'état final) |
 | POST | `/torrents/{id}/commentaires` | `content` |
+| POST | `/torrents/{id}/commentaires/{commentId}/reponse` | `content` |
+| POST | `/torrents/{id}/commentaires/{commentId}/vote` | — (bascule ; pas sur son propre commentaire) |
+| GET | `/torrents/{id}/nfo` | NFO du torrent |
+| GET | `/categories` | Catégories (slug, nom, profondeur, nombre de torrents) |
 | GET | `/torrents/{id}/fichier` | Le `.torrent` avec la clé du membre |
 | GET | `/captures/{fichier}` | Capture ou affiche (WebP), avec le jeton |
 | GET | `/favoris` | Favoris paginés |
@@ -95,8 +100,9 @@ Permission `message.send`. Même limite d'envoi que le site, compteur partagé.
 
 ## Forum
 
-Permissions `forum.view`, `forum.reply`, `forum.create_topic`. La modération
-reste sur le site.
+Permissions `forum.view`, `forum.reply`, `forum.create_topic`, `forum.delete`,
+`forum.moderate`, vérifiées à chaque appel. Un message n'est accepté que s'il
+appartient au sujet de l'URL.
 
 | Méthode | Route | Paramètres |
 |---|---|---|
@@ -106,6 +112,13 @@ reste sur le site.
 | GET | `/forum/sujets/{id}` | `page` (`0` = dernière page) |
 | POST | `/forum/sujets/{id}/repondre` | `content` |
 | POST | `/forum/sujets/{id}/messages/{postId}/aime` | — |
+| GET | `/forum/recherche` | `q`, `page` |
+| POST | `/forum/sujets/{id}/messages/{postId}/modifier` | `content` (auteur dans le délai, ou modérateur) |
+| POST | `/forum/sujets/{id}/messages/{postId}/supprimer` | — (`forum.delete`) |
+| POST | `/forum/sujets/{id}/messages/{postId}/solution` | — |
+| POST | `/forum/sujets/{id}/suivre` | — |
+| POST | `/forum/sujets/{id}/epingler`, `/verrouiller`, `/supprimer` | — (`forum.moderate`) |
+| POST | `/forum/sujets/{id}/deplacer` | `forum` (slug cible, `forum.moderate`) |
 
 ## Mini-jeux et bonus mobile
 
@@ -151,3 +164,62 @@ Groupe « mobile » :
 |---|---|---|
 | `mobile.enabled` | 1 | Autorise la connexion et l'usage de l'application |
 | `mobile.session_days` | 30 | Durée de vie d'un jeton de session (1 à 365) |
+
+## Administration
+
+Le code de l'application est public : la sécurité de l'administration repose
+entièrement sur le serveur. Chaque route ci-dessous vérifie, à chaque appel :
+
+1. un jeton de session mobile valide (`AuthenticateMobileSession`) ;
+2. la **permission exacte** que le site exige pour la même action
+   (`MobileGuard::requireAdmin`), relue en base à chaque requête : un retrait
+   de droit prend effet immédiatement ;
+3. une **ressaisie du code secret** de moins de 15 minutes, propre à cette
+   session (`mobile_sessions.elevated_until`). Sans elle : `428`. C'est plus
+   strict que le site (12 h, et seulement pour les permissions sensibles).
+
+Après 5 codes faux en 15 minutes, la session mobile est fermée (`401`).
+Les réponses passent par `MobileAdminPresenter`, qui retire toute clé pouvant
+porter un secret (empreintes, passkey, jetons, adresses).
+
+Exclus volontairement de l'application : console du propriétaire (terminal,
+MySQL), maintenance, déploiement, suppression définitive de compte.
+
+| Méthode | Route | Permission |
+|---|---|---|
+| GET | `/admin` | un droit d'équipe ; modules accessibles et compteurs |
+| POST | `/admin/verifier` | `code` ; ouvre l'administration 15 minutes |
+| POST | `/admin/verrouiller` | referme l'administration |
+| GET / POST | `/admin/torrents`, `/admin/torrents/{id}/valider`, `/refuser` (`reason`) | `torrent.validate` |
+| GET | `/admin/signalements` (`statut`, `page`), `/admin/signalements/{id}` | `moderation.view_reports` |
+| POST | `/admin/signalements/{id}/cloturer` (`decision` handled/rejected, `resolution`) | `moderation.handle_reports` |
+| POST | `/admin/signalements/{id}/notes` (`note`) | `moderation.notes` |
+| GET / POST | `/admin/avertissements` (`username`, `level`, `reason`, `expires_at`), `/admin/avertissements/{id}/lever` | `moderation.warn` |
+| GET | `/admin/membres` (`q`, `etat`, `page`), `/admin/membres/{id}` | `admin.access` |
+| POST | `/admin/membres/{id}/restriction` (`level`, `reason`) | `user.restrict` |
+| POST | `/admin/membres/{id}/role` (`role_id`) | `user.manage_roles` |
+| POST | `/admin/membres/{id}/module` (`module`, `action` ban/unban, `reason`) | `admin.access` |
+| POST | `/admin/membres/{id}/notes` (`note`) | `admin.access` |
+| GET / POST | `/admin/chat` (`after` / `content`), `/admin/chat/{id}/supprimer` | `staff.chat` |
+| GET / POST | `/admin/annonces`, `/admin/annonces/{id}/basculer` (`action`), `/supprimer` | `admin.announcements` |
+| GET / POST | `/admin/parametres` (`reglages[clé]`) | `admin.settings` |
+
+## Notifications
+
+L'application vérifie elle-même, en arrière-plan (au plus toutes les 15 minutes
+sur Android) et à chaque ouverture, puis affiche des notifications locales.
+Aucun service tiers (Firebase…) ne reçoit leur contenu ; le serveur ne garde
+aucune trace de ces passages. Le choix des alertes (messages, mentions, sujets
+suivis, tout le forum, file de modération) se règle dans l'application.
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/notifications` | Notifications du site, paginées, et nombre de non lues |
+| POST | `/notifications/{id}/lu`, `/notifications/tout-lu` | Marquer comme lu |
+| GET | `/notifications/nouvelles` | `depuis` (repère `server_time` du passage précédent), `forum_apres` (dernier message vu), `forum_tout=1` |
+
+`/notifications/nouvelles` renvoie : `server_time`, les notifications non lues
+apparues depuis `depuis` (aucune au premier passage), les conversations non
+lues, pour le staff les compteurs `pending_torrents` / `open_reports`, et avec
+`forum_tout=1` les nouveaux messages de tout le forum (hors les siens) après
+`forum_apres`, avec `latest_post_id` comme prochain repère.

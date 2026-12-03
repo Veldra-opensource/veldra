@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AtlasTorrent\Services\Mobile;
 
 use AtlasTorrent\Core\Exceptions\ForbiddenException;
+use AtlasTorrent\Core\Exceptions\HttpException;
 use AtlasTorrent\Services\Api\ApiContext;
 use AtlasTorrent\Services\PermissionService;
 
@@ -34,6 +35,61 @@ final class MobileGuard
 
         if (!$this->permissions->has($userId, $permission)) {
             throw new ForbiddenException('Votre grade ne permet pas cette action.');
+        }
+
+        return $userId;
+    }
+
+    /**
+     * Permissions qui ouvrent la partie administration de l'application.
+     *
+     * La console du propriétaire (terminal, MySQL), la maintenance et le
+     * déploiement n'en font volontairement pas partie : ils restent sur le site.
+     */
+    public const STAFF_PERMISSIONS = [
+        'admin.access', 'admin.announcements', 'admin.settings', 'torrent.validate',
+        'moderation.view_reports', 'moderation.handle_reports', 'moderation.notes',
+        'moderation.warn', 'staff.chat', 'user.restrict', 'user.manage_roles',
+    ];
+
+    /** Statut renvoyé quand le code secret doit être ressaisi. */
+    public const ELEVATION_REQUIRED = 428;
+
+    /**
+     * Le compte du jeton a-t-il au moins un droit d'administration ?
+     */
+    public function isStaff(): bool
+    {
+        foreach (self::STAFF_PERMISSIONS as $permission) {
+            if ($this->can($permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Garde de toute route d'administration mobile.
+     *
+     * Trois conditions, vérifiées à chaque appel, côté serveur : un jeton de
+     * session mobile valide (middleware), la permission exacte que le site
+     * exige pour la même action, et un code secret ressaisi depuis moins de
+     * 15 minutes sur cette session. C'est plus strict que le site, qui
+     * n'exige la ressaisie que pour certaines permissions et pour 12 heures.
+     *
+     * @throws ForbiddenException|HttpException
+     */
+    public function requireAdmin(string $permission): int
+    {
+        if (!in_array($permission, self::STAFF_PERMISSIONS, true)) {
+            throw new ForbiddenException('Action non disponible depuis l’application.');
+        }
+
+        $userId = $this->require($permission);
+
+        if (!$this->context->mobileElevated()) {
+            throw new HttpException(self::ELEVATION_REQUIRED, 'Confirmez votre code secret pour continuer.');
         }
 
         return $userId;

@@ -158,11 +158,18 @@ return static function (TestRunner $test): void {
 
         $favori = $json($appel('POST', '/api/mobile/v1/torrents/' . $premier . '/favori', [], $jeton));
         $test->same('favori : ajouté', true, $favori['favorite'] ?? null);
+        $commentaire = (int) ($json($appel('POST', '/api/mobile/v1/torrents/' . $premier . '/commentaires', ['content' => 'Merci pour le partage'], $jeton))['id'] ?? 0);
+        $test->assert('commentaire publié', $commentaire > 0);
+        $test->same('commentaire : réponse', 200, $appel('POST', '/api/mobile/v1/torrents/' . $premier . '/commentaires/' . $commentaire . '/reponse', ['content' => 'Je réponds'], $jeton)->status());
+        $test->same('commentaire : voter pour soi-même refusé', 403, $appel('POST', '/api/mobile/v1/torrents/' . $premier . '/commentaires/' . $commentaire . '/vote', [], $jeton)->status());
+        $test->assert('nfo : réponse propre', in_array($appel('GET', '/api/mobile/v1/torrents/' . $premier . '/nfo', [], $jeton)->status(), [200, 404], true));
+        $connection->execute('DELETE FROM `torrent_comments` WHERE `user_id` = :u', ['u' => $userId]);
         $favoris = $json($appel('GET', '/api/mobile/v1/favoris', [], $jeton));
         $test->same('favoris : le torrent y figure', [$premier], array_column($favoris['items'] ?? [], 'id'));
         $appel('POST', '/api/mobile/v1/torrents/' . $premier . '/favori', [], $jeton);
     }
 
+    $test->assert('catégories listées', count($json($appel('GET', '/api/mobile/v1/categories', [], $jeton))['items'] ?? []) > 0);
     $test->same('capture inconnue : 404', 404, $appel('GET', '/api/mobile/v1/captures/' . str_repeat('0', 32) . '.webp', [], $jeton)->status());
 
     // --- Messagerie ----------------------------------------------------------
@@ -187,6 +194,21 @@ return static function (TestRunner $test): void {
         $connection->execute('DELETE FROM `conversations` WHERE `id` = :id', ['id' => $conversation]);
     }
 
+    // --- Notifications --------------------------------------------------------
+    $premier = $json($appel('GET', '/api/mobile/v1/notifications/nouvelles', [], $jeton, ['forum_tout' => '1']));
+    $test->assert('nouvelles : repère de date fourni', preg_match('/^\d{4}-\d{2}-\d{2} /', (string) ($premier['server_time'] ?? '')) === 1);
+    $test->same('nouvelles : rien au premier passage', [], $premier['notifications'] ?? null);
+    $test->assert('nouvelles : repère du forum fourni', is_int($premier['latest_post_id'] ?? null));
+    $test->assert('nouvelles : pas de compteurs staff pour un membre', array_key_exists('staff', $premier) && $premier['staff'] === null);
+    $container->make(\AtlasTorrent\Services\NotificationService::class)
+        ->notify($userId, 'forum.reply', 'Réponse de test', '/forum', null);
+    $suite = $json($appel('GET', '/api/mobile/v1/notifications/nouvelles', [], $jeton, ['depuis' => date('Y-m-d H:i:s', strtotime((string) $premier['server_time']) - 1)]));
+    $test->assert('nouvelles : la notification apparaît', in_array('Réponse de test', array_column($suite['notifications'] ?? [], 'title'), true));
+    $liste = $json($appel('GET', '/api/mobile/v1/notifications', [], $jeton));
+    $test->assert('notifications : liste', ($liste['unread'] ?? 0) >= 1);
+    $test->same('notifications : tout lu', 200, $appel('POST', '/api/mobile/v1/notifications/tout-lu', [], $jeton)->status());
+    $test->same('notifications : compteur remis à zéro', 0, $json($appel('GET', '/api/mobile/v1/notifications', [], $jeton))['unread'] ?? null);
+
     // --- Forum ---------------------------------------------------------------
     $forum = $json($appel('GET', '/api/mobile/v1/forum', [], $jeton));
     $slug = (string) ($forum['categories'][0]['forums'][0]['slug'] ?? '');
@@ -202,6 +224,20 @@ return static function (TestRunner $test): void {
         $test->same('forum : page 0 ouvre la dernière', 2, count($fil['topic']['items'] ?? []));
         $liste = $json($appel('GET', '/api/mobile/v1/forum/' . $slug, [], $jeton));
         $test->assert('forum : le sujet est listé', in_array($sujet, array_column($liste['topics']['items'] ?? [], 'id'), true));
+        $fil = $json($appel('GET', '/api/mobile/v1/forum/sujets/' . $sujet, [], $jeton, ['page' => '0']));
+        $premierMessage = (int) ($fil['topic']['items'][0]['id'] ?? 0);
+        $test->assert('forum : son propre message est modifiable', ($fil['topic']['items'][0]['can_edit'] ?? false) === true);
+        $test->same('forum : modification', 200, $appel('POST', '/api/mobile/v1/forum/sujets/' . $sujet . '/messages/' . $premierMessage . '/modifier', ['content' => 'Premier message corrigé'], $jeton)->status());
+        $test->same('forum : suivre le sujet', true, $json($appel('POST', '/api/mobile/v1/forum/sujets/' . $sujet . '/suivre', [], $jeton))['subscribed'] ?? null);
+        $test->assert('forum : recherche', in_array($sujet, array_column($json($appel('GET', '/api/mobile/v1/forum/recherche', [], $jeton, ['q' => 'téléphone']))['items'] ?? [], 'id'), true));
+
+        // Un membre sans droit de modération est refusé par le serveur, quoi
+        // que l'application affiche.
+        $test->same('forum : épingler refusé à un membre', 403, $appel('POST', '/api/mobile/v1/forum/sujets/' . $sujet . '/epingler', [], $jeton)->status());
+        $test->same('forum : supprimer un sujet refusé à un membre', 403, $appel('POST', '/api/mobile/v1/forum/sujets/' . $sujet . '/supprimer', [], $jeton)->status());
+        $test->same('forum : supprimer un message refusé à un membre', 403, $appel('POST', '/api/mobile/v1/forum/sujets/' . $sujet . '/messages/' . $premierMessage . '/supprimer', [], $jeton)->status());
+        $test->same('forum : message d’un autre sujet introuvable', 404, $appel('POST', '/api/mobile/v1/forum/sujets/' . ($sujet + 100000) . '/messages/' . $premierMessage . '/modifier', ['content' => 'x x'], $jeton)->status());
+
         $connection->execute('DELETE FROM `forum_topics` WHERE `id` = :id', ['id' => $sujet]);
     }
 

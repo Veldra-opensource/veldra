@@ -14,6 +14,7 @@ use AtlasTorrent\Services\Api\ApiContext;
 use AtlasTorrent\Services\AuthService;
 use AtlasTorrent\Services\LoginSuccessLimit;
 use AtlasTorrent\Services\LoginThrottle;
+use AtlasTorrent\Services\Mobile\MobileGuard;
 use AtlasTorrent\Services\Mobile\MobileSessionService;
 use AtlasTorrent\Services\PermissionService;
 use AtlasTorrent\Services\Staff\MaintenanceService;
@@ -179,6 +180,12 @@ final class MobileAuthController
             'bonus_points' => $user->bonusPoints,
             'restricted' => $user->isRestricted(),
             'read_only' => $user->isPreview,
+            // Affichage seulement : chaque route d'administration revérifie.
+            'staff' => array_reduce(
+                MobileGuard::STAFF_PERMISSIONS,
+                fn (bool $acc, string $permission): bool => $acc || $this->permissions->has($userId, $permission),
+                false,
+            ),
             'created_at' => $user->createdAt,
         ];
     }

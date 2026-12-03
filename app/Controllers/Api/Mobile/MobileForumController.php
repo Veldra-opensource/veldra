@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AtlasTorrent\Controllers\Api\Mobile;
 
 use AtlasTorrent\Controllers\Forum\ForumController;
+use AtlasTorrent\Core\Exceptions\ForbiddenException;
 use AtlasTorrent\Core\Exceptions\NotFoundException;
 use AtlasTorrent\Core\Http\JsonResponse;
 use AtlasTorrent\Core\Http\Request;
@@ -13,15 +14,17 @@ use AtlasTorrent\Core\Validation\Validator;
 use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Services\Forum\ForumBrowser;
 use AtlasTorrent\Services\Forum\ForumEngagementService;
+use AtlasTorrent\Services\Forum\ForumModerationService;
 use AtlasTorrent\Services\Forum\ForumPostService;
 use AtlasTorrent\Services\Mobile\MobileGuard;
 use AtlasTorrent\Services\Mobile\MobilePresenter;
 
 /**
- * Forum, côté application mobile : lecture, réponse, nouveau sujet, « j'aime ».
+ * Forum, côté application mobile : les mêmes actions que le site.
  *
- * La modération reste sur le site, où elle profite de la re-vérification du
- * code secret des actions sensibles.
+ * Chaque route revérifie la permission du compte porté par le jeton
+ * (MobileGuard) ; les règles fines (auteur, délai de modification, solution)
+ * restent celles des services du forum, qui lèvent ForbiddenException.
  */
 final class MobileForumController
 {
@@ -31,6 +34,7 @@ final class MobileForumController
         private readonly ForumBrowser $forum,
         private readonly ForumPostService $posts,
         private readonly ForumEngagementService $engagement,
+        private readonly ForumModerationService $moderation,
         private readonly UserRepository $users,
     ) {
     }
@@ -65,9 +69,13 @@ final class MobileForumController
         $topic = $this->forum->topicById((int) $request->route('id'));
         $thread = $this->forum->topic($topic, $this->page($topic, (int) $request->query('page', 1)), $userId);
 
+        $moderateur = $this->guard->can('forum.moderate');
+
         return new JsonResponse([
             'topic' => $this->present->topic($topic, $thread),
             'can_reply' => $this->guard->can('forum.reply') && !(bool) ($topic['is_locked'] ?? false),
+            'can_moderate' => $moderateur,
+            'move_targets' => $moderateur ? $this->forum->forumOptions() : [],
         ]);
     }
 
@@ -112,6 +120,121 @@ final class MobileForumController
     public function like(Request $request): Response
     {
         $userId = $this->guard->require('forum.reply');
+        [, $post] = $this->postWithTopic($request);
+
+        return new JsonResponse([
+            'liked' => $this->engagement->toggleReaction($userId, $post, 'like'),
+            'likes' => $this->forum->postReactionCounts((int) $post['id'])['like'] ?? 0,
+        ]);
+    }
+
+    public function search(Request $request): Response
+    {
+        $this->guard->require('forum.view');
+        $query = trim($request->string('q'));
+
+        if (mb_strlen($query) < 2) {
+            return new JsonResponse(['items' => [], 'page' => 1, 'pages' => 1, 'total' => 0]);
+        }
+
+        return new JsonResponse($this->present->topics(
+            $this->forum->search(mb_substr($query, 0, 100), max(1, (int) $request->query('page', 1))),
+        ));
+    }
+
+    /**
+     * Modifie un message : son auteur dans le délai permis, ou un modérateur
+     * (ForumBrowser::canEditPost, la même règle que sur le site).
+     */
+    public function update(Request $request): Response
+    {
+        $userId = $this->guard->require('forum.reply');
+        [, $post] = $this->postWithTopic($request);
+
+        if (!$this->forum->canEditPost($post, $userId)) {
+            throw new ForbiddenException('Vous ne pouvez pas modifier ce message.');
+        }
+
+        $data = Validator::make($request->all(), ['content' => ForumController::RULES_CONTENT])->validate();
+        $this->posts->editPost($post, (string) $data['content'], $userId);
+
+        return new JsonResponse(['ok' => true]);
+    }
+
+    public function destroy(Request $request): Response
+    {
+        $userId = $this->guard->require('forum.delete');
+        [$topic, $post] = $this->postWithTopic($request);
+        $this->posts->deletePost($topic, $post, $userId);
+
+        return new JsonResponse(['ok' => true]);
+    }
+
+    public function solution(Request $request): Response
+    {
+        $userId = $this->guard->require('forum.reply');
+        [$topic, $post] = $this->postWithTopic($request);
+
+        return new JsonResponse(['solution' => $this->engagement->toggleSolution($userId, $topic, $post)]);
+    }
+
+    public function subscribe(Request $request): Response
+    {
+        $userId = $this->guard->require('forum.reply');
+        $topic = $this->forum->topicById((int) $request->route('id'));
+
+        return new JsonResponse(['subscribed' => $this->engagement->toggleSubscription($userId, (int) $topic['id'])]);
+    }
+
+    public function pin(Request $request): Response
+    {
+        $userId = $this->guard->require('forum.moderate');
+        $topic = $this->forum->topicById((int) $request->route('id'));
+        $pinned = (int) $topic['is_pinned'] === 0;
+        $this->moderation->setPinned((int) $topic['id'], $pinned, $userId);
+
+        return new JsonResponse(['pinned' => $pinned]);
+    }
+
+    public function lock(Request $request): Response
+    {
+        $userId = $this->guard->require('forum.moderate');
+        $topic = $this->forum->topicById((int) $request->route('id'));
+        $locked = (int) $topic['is_locked'] === 0;
+        $this->moderation->setLocked((int) $topic['id'], $locked, $userId);
+
+        return new JsonResponse(['locked' => $locked]);
+    }
+
+    public function move(Request $request): Response
+    {
+        $userId = $this->guard->require('forum.moderate');
+        $topic = $this->forum->topicById((int) $request->route('id'));
+        $target = $this->forum->forumBySlug($request->string('forum'));
+
+        if ((int) $target['id'] !== (int) $topic['forum_id']) {
+            $this->moderation->move($topic, (int) $target['id'], $userId);
+        }
+
+        return new JsonResponse(['ok' => true]);
+    }
+
+    public function deleteTopic(Request $request): Response
+    {
+        $userId = $this->guard->require('forum.moderate');
+        $this->moderation->deleteTopic($this->forum->topicById((int) $request->route('id')), $userId);
+
+        return new JsonResponse(['ok' => true]);
+    }
+
+    /**
+     * Message appartenant bien au sujet de l'URL : un identifiant pris dans un
+     * autre sujet (privé, verrouillé…) ne doit jamais passer.
+     *
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>}
+     */
+    private function postWithTopic(Request $request): array
+    {
         $topic = $this->forum->topicById((int) $request->route('id'));
         $post = $this->forum->postById((int) $request->route('postId'));
 
@@ -119,9 +242,6 @@ final class MobileForumController
             throw new NotFoundException('Message introuvable.');
         }
 
-        return new JsonResponse([
-            'liked' => $this->engagement->toggleReaction($userId, $post, 'like'),
-            'likes' => $this->forum->postReactionCounts((int) $post['id'])['like'] ?? 0,
-        ]);
+        return [$topic, $post];
     }
 }

@@ -11,8 +11,10 @@ use AtlasTorrent\Core\Http\JsonResponse;
 use AtlasTorrent\Core\Http\Request;
 use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Core\Validation\Validator;
+use AtlasTorrent\Repositories\TorrentCategoryRepository;
 use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Services\DownloadGuard;
+use AtlasTorrent\Services\FreeleechService;
 use AtlasTorrent\Services\Messages\MessageInboxService;
 use AtlasTorrent\Services\Mobile\MobileGuard;
 use AtlasTorrent\Services\Mobile\MobilePresenter;
@@ -37,7 +39,19 @@ final class MobileCatalogController
         private readonly DownloadGuard $downloadGuard,
         private readonly UserRepository $users,
         private readonly TorrentScreenshotController $screenshots,
+        private readonly TorrentCategoryRepository $categories,
+        private readonly FreeleechService $freeleech,
     ) {
+    }
+
+    /**
+     * Freeleech global en cours (bandeau du site), ou null.
+     *
+     * @return array{reason: string}|null
+     */
+    private function event(): ?array
+    {
+        return $this->freeleech->isActive() ? ['reason' => $this->freeleech->reason()] : null;
     }
 
     /**
@@ -52,6 +66,7 @@ final class MobileCatalogController
         return new JsonResponse([
             'latest' => $this->present->torrents($home['latest'] ?? []),
             'exclusives' => $this->present->torrents($home['exclusives'] ?? []),
+            'freeleech_event' => $this->event(),
             'unread_messages' => $boite === null ? 0 : $this->inbox->unreadCount($userId),
             'conversations' => $boite === null ? [] : array_map(
                 $this->present->conversation(...),
@@ -83,6 +98,7 @@ final class MobileCatalogController
             'page' => (int) ($listing['page'] ?? 1),
             'pages' => (int) ($listing['pages'] ?? 1),
             'total' => (int) ($listing['total'] ?? 0),
+            'freeleech_event' => $this->event(),
         ]);
     }
 
@@ -95,6 +111,7 @@ final class MobileCatalogController
             'torrent' => $this->present->torrentDetail($detail),
             'can_comment' => $this->guard->can('torrent.comment'),
             'can_download' => $this->guard->can('torrent.download'),
+            'freeleech_event' => $this->event(),
         ]);
     }
 
@@ -128,6 +145,65 @@ final class MobileCatalogController
         return new JsonResponse([
             'id' => $this->actions->comment((int) $request->route('id'), $userId, (string) $data['content']),
         ]);
+    }
+
+    public function replyComment(Request $request): Response
+    {
+        $userId = $this->guard->require('torrent.comment');
+        $data = Validator::make($request->all(), ['content' => TorrentController::RULES_COMMENT])->validate();
+
+        return new JsonResponse([
+            'id' => $this->actions->replyToComment(
+                (int) $request->route('id'),
+                (int) $request->route('commentId'),
+                $userId,
+                (string) $data['content'],
+            ),
+        ]);
+    }
+
+    public function voteComment(Request $request): Response
+    {
+        $userId = $this->guard->require('torrent.comment');
+        $commentId = (int) $request->route('commentId');
+
+        return new JsonResponse([
+            'voted' => $this->actions->toggleCommentVote((int) $request->route('id'), $commentId, $userId),
+            'votes' => $this->actions->commentVoteCount($commentId),
+        ]);
+    }
+
+    public function nfo(Request $request): Response
+    {
+        $nfo = $this->browser->nfo((int) $request->route('id'), $this->guard->require('torrent.view'));
+
+        return new JsonResponse(['nfo' => $nfo['nfo'], 'generated' => $nfo['nfo_source'] === 'generated']);
+    }
+
+    /**
+     * Catégories, pour filtrer le catalogue comme sur le site.
+     */
+    public function categories(): Response
+    {
+        $this->guard->require('torrent.view');
+
+        $aplatir = static function (array $nodes, int $profondeur) use (&$aplatir): array {
+            $plats = [];
+
+            foreach ($nodes as $node) {
+                $plats[] = [
+                    'slug' => (string) $node['slug'],
+                    'name' => (string) $node['name'],
+                    'depth' => $profondeur,
+                    'count' => (int) ($node['torrent_count'] ?? 0),
+                ];
+                $plats = [...$plats, ...$aplatir($node['children'] ?? [], $profondeur + 1)];
+            }
+
+            return $plats;
+        };
+
+        return new JsonResponse(['items' => $aplatir($this->categories->listWithCounts(false), 0)]);
     }
 
     /**

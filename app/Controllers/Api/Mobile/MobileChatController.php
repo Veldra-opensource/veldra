@@ -126,6 +126,15 @@ final class MobileChatController
         ]);
     }
 
+    public function unmute(Request $request): Response
+    {
+        return $this->attempt(function () use ($request): array {
+            $this->moderation->unmute($this->context->requireUserId(), (int) $request->route('userId'));
+
+            return ['ok' => true];
+        });
+    }
+
     /**
      * Les refus prévus deviennent des réponses JSON lisibles par l'application.
      *
