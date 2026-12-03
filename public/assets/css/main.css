@@ -14,6 +14,7 @@
 @import url("torrent.css");
 /* Après torrent.css : l'accueil réutilise ses cartes et peut les affiner. */
 @import url("home.css");
+@import url("catalog-news.css");
 @import url("settings.css");
 @import url("forum.css");
 @import url("messages.css");

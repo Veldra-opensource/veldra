@@ -65,6 +65,13 @@ final class TorrentController extends Controller
             static fn (string $s): bool => $s !== '',
         ));
 
+        $periode = TorrentRequestFilters::period((string) $request->string('periode'));
+        $filtres = $tagsChoisis !== [] ? ['tags' => $tagsChoisis] : [];
+
+        if ($periode !== null) {
+            $filtres['published_within'] = TorrentRequestFilters::PERIODS[$periode];
+        }
+
         $page = $this->page($request);
 
         return $this->render('torrents.index', [
@@ -75,6 +82,7 @@ final class TorrentController extends Controller
             'viewMode' => $vue,
             'allTags' => $this->tagRepository->listAll(),
             'tagsChoisis' => $tagsChoisis,
+            'periode' => $periode,
             'browse' => $this->browser->index(
                 $page,
                 (int) $this->auth->id(),
@@ -84,7 +92,7 @@ final class TorrentController extends Controller
                 $sort,
                 $exclusive,
                 $attributs,
-                $tagsChoisis !== [] ? ['tags' => $tagsChoisis] : [],
+                $filtres,
             ),
         ]);
     }

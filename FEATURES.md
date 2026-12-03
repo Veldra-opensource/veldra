@@ -489,6 +489,20 @@ Fonctions :
 - seeders
 - uploader
 
+### Repères de nouveautés du catalogue
+
+Chaque torrent du catalogue affiche sa date de mise à disposition
+(`published_at`, la validation pour un torrent passé par la file, sinon
+`created_at`). Le formulaire propose une période : « Dernières 24 h »
+(`?periode=24h`) ou « 7 derniers jours » (`?periode=7j`), liste fermée
+validée par `TorrentRequestFilters::period()`.
+
+Le badge « Nouveau », le compteur et la ligne « Déjà en ligne lors de votre
+dernière visite » sont posés par `catalog-news.js` à partir d'une date gardée
+dans le `localStorage` du navigateur : le serveur n'enregistre aucune visite
+(Zero Log), le repère est donc propre à chaque appareil. Une visite se termine
+après 30 minutes sans ouvrir le catalogue.
+
 ### Moteur de recherche du catalogue
 
 La recherche du catalogue (`/torrents?q=…`) s'appuie sur un index FULLTEXT

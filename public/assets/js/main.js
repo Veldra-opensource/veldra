@@ -12,6 +12,7 @@ import { applyDataDrivenStyles, initColorSync, initConfirmations, initDropdowns,
 import { initDashboard } from './dashboard.js';
 import { initForum } from './forum.js';
 import { initCommentVotes, initNfoModal, initTorrents } from './torrents.js';
+import { initCatalogNews } from './catalog-news.js';
 import { initRankings } from './rankings.js';
 import { initUpload } from './upload.js';
 import { initTmdbPanel } from './torrent-edit.js';
@@ -42,6 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initDashboard();
     initForum();
     initTorrents();
+    initCatalogNews();
     initNfoModal();
     initCommentVotes();
     initRankings();

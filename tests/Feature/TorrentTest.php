@@ -33,6 +33,7 @@ use AtlasTorrent\Services\Torrent\TorrentActionService;
 use AtlasTorrent\Services\Torrent\TorrentBrowser;
 use AtlasTorrent\Services\TrackerClient;
 use AtlasTorrent\Services\TrackerSyncService;
+use AtlasTorrent\Support\TorrentRequestFilters;
 
 /**
  * Faux client HTTP : le tracker n'est pas joignable en test, les compteurs
@@ -256,6 +257,55 @@ return static function (TestRunner $test): void {
         );
         $test->same('le catalogue expose ses catégories', count($listing['categories']) > 0, true);
         $test->same('un torrent porte une miniature', array_key_exists('preview_filename', $listing['items'][0]), true);
+
+        // --- Date de mise à disposition et filtres de période -------------------
+        $repere = $listing['items'][0];
+        $repereId = (int) $repere['id'];
+        $test->assert('un torrent porte sa date de mise à disposition', ($repere['available_at'] ?? null) !== null);
+
+        $origine = $connection->selectOne(
+            'SELECT `published_at` FROM `torrents` WHERE `id` = :id',
+            ['id' => $repereId],
+        );
+        // Le repository plutôt que le service : une seule page de 25 ne
+        // suffirait pas à retrouver le torrent sur un catalogue réel.
+        $contient = static fn (array $items): bool => in_array(
+            $repereId,
+            array_map(static fn (array $item): int => (int) $item['id'], $items),
+            true,
+        );
+        $parPeriode = static fn (int $heures): array => $torrents->paginate(
+            10000, 0, '', null, false, 'recent', [], 0, false, [], false, ['published_within' => $heures],
+        );
+
+        try {
+            $connection->execute(
+                'UPDATE `torrents` SET `published_at` = NOW() - INTERVAL 3 DAY WHERE `id` = :id',
+                ['id' => $repereId],
+            );
+            $test->same('mis en ligne il y a 3 jours : absent des dernières 24 h', $contient($parPeriode(24)), false);
+            $test->same('mis en ligne il y a 3 jours : présent sur 7 jours', $contient($parPeriode(168)), true);
+            $test->assert(
+                'le décompte suit le filtre de période',
+                $torrents->countList('', null, false, false, [], false, ['published_within' => 24])
+                    < $torrents->countList('', null, false, false, [], false, ['published_within' => 168])
+                    || $torrents->countList() === 1,
+            );
+
+            $connection->execute(
+                'UPDATE `torrents` SET `published_at` = NOW() - INTERVAL 2 HOUR WHERE `id` = :id',
+                ['id' => $repereId],
+            );
+            $test->same('mis en ligne il y a 2 h : présent dans les dernières 24 h', $contient($parPeriode(24)), true);
+        } finally {
+            $connection->execute(
+                'UPDATE `torrents` SET `published_at` = :published_at WHERE `id` = :id',
+                ['published_at' => $origine['published_at'] ?? null, 'id' => $repereId],
+            );
+        }
+
+        $test->same('période connue acceptée', TorrentRequestFilters::period('7j'), '7j');
+        $test->same('période inconnue écartée', TorrentRequestFilters::period('365j'), null);
 
         // Les assertions qui suivent portent sur un torrent du seed, et sur lui
         // seul : attributs, captures et commentaires n'existent que là. Prendre
@@ -874,6 +924,9 @@ return static function (TestRunner $test): void {
             'browse' => $browser->index(1, $userId, 'dune'),
         ]);
         $test->assert('la vue catalogue rend du HTML', str_contains($html, '<article'));
+        $test->assert('la vue catalogue date chaque torrent', str_contains($html, 'class="torrent__date"'));
+        $test->assert('la vue catalogue expose la date au repère de visite', str_contains($html, 'data-available-at="'));
+        $test->assert('la vue catalogue propose le filtre de période', str_contains($html, 'name="periode"'));
 
         $html = $view->render('torrents.show', [
             'title' => (string) $first['title'],
