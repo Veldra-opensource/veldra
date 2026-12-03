@@ -14,6 +14,7 @@ use AtlasTorrent\Core\Validation\Validator;
 use AtlasTorrent\Repositories\TorrentCategoryRepository;
 use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Services\DownloadGuard;
+use AtlasTorrent\Services\FreeleechService;
 use AtlasTorrent\Services\Messages\MessageInboxService;
 use AtlasTorrent\Services\Mobile\MobileGuard;
 use AtlasTorrent\Services\Mobile\MobilePresenter;
@@ -39,7 +40,18 @@ final class MobileCatalogController
         private readonly UserRepository $users,
         private readonly TorrentScreenshotController $screenshots,
         private readonly TorrentCategoryRepository $categories,
+        private readonly FreeleechService $freeleech,
     ) {
+    }
+
+    /**
+     * Freeleech global en cours (bandeau du site), ou null.
+     *
+     * @return array{reason: string}|null
+     */
+    private function event(): ?array
+    {
+        return $this->freeleech->isActive() ? ['reason' => $this->freeleech->reason()] : null;
     }
 
     /**
@@ -54,6 +66,7 @@ final class MobileCatalogController
         return new JsonResponse([
             'latest' => $this->present->torrents($home['latest'] ?? []),
             'exclusives' => $this->present->torrents($home['exclusives'] ?? []),
+            'freeleech_event' => $this->event(),
             'unread_messages' => $boite === null ? 0 : $this->inbox->unreadCount($userId),
             'conversations' => $boite === null ? [] : array_map(
                 $this->present->conversation(...),
@@ -85,6 +98,7 @@ final class MobileCatalogController
             'page' => (int) ($listing['page'] ?? 1),
             'pages' => (int) ($listing['pages'] ?? 1),
             'total' => (int) ($listing['total'] ?? 0),
+            'freeleech_event' => $this->event(),
         ]);
     }
 
@@ -97,6 +111,7 @@ final class MobileCatalogController
             'torrent' => $this->present->torrentDetail($detail),
             'can_comment' => $this->guard->can('torrent.comment'),
             'can_download' => $this->guard->can('torrent.download'),
+            'freeleech_event' => $this->event(),
         ]);
     }
 

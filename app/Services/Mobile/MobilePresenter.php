@@ -32,7 +32,11 @@ final class MobilePresenter
             'seeders' => (int) ($t['seeders'] ?? 0),
             'leechers' => (int) ($t['leechers'] ?? 0),
             'completed' => (int) ($t['times_completed'] ?? 0),
-            'freeleech' => (bool) ($t['freeleech_active'] ?? $t['is_freeleech'] ?? false),
+            // Freeleech propre au torrent. Pendant un freeleech global, le site
+            // marque toutes les lignes (`freeleech_active`) et l'annonce par
+            // un bandeau : l'application fait de même (`freeleech_event`)
+            // plutôt que d'afficher le badge sur chaque torrent.
+            'freeleech' => (bool) ($t['is_freeleech'] ?? false) && !isset($t['freeleech_active']),
             'exclusive' => (bool) ($t['is_exclusive'] ?? false),
             'favorite' => (bool) ($t['is_favorite'] ?? false),
             'uploader' => $retired ? null : ($t['uploader_name'] ?? null),
