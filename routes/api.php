@@ -191,6 +191,8 @@ $router->group(
             ->setName('api.mobile.admin.settings.update');
 
         $router->get('/admin/torrents', [MobileModerationController::class, 'torrents'])->setName('api.mobile.admin.torrents');
+        $router->get('/admin/torrents/{id:\d+}', [MobileModerationController::class, 'torrent'])
+            ->setName('api.mobile.admin.torrent');
         $router->post('/admin/torrents/{id:\d+}/valider', [MobileModerationController::class, 'approve'])
             ->setName('api.mobile.admin.torrents.approve');
         $router->post('/admin/torrents/{id:\d+}/refuser', [MobileModerationController::class, 'reject'])

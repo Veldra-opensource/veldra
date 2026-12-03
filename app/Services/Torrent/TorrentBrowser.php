@@ -206,6 +206,29 @@ final class TorrentBrowser
     }
 
     /**
+     * Tout ce que l'auteur a fourni pour un torrent en attente : la fiche de
+     * modération, pour valider sans ouvrir le torrent. Ni statistiques
+     * d'essaim ni commentaires : le torrent n'est pas encore en ligne.
+     *
+     * @return array<string, mixed>
+     * @throws NotFoundException
+     */
+    public function pending(int $id): array
+    {
+        $torrent = $this->torrents->findPendingById($id) ?? throw new NotFoundException();
+
+        return [
+            'torrent' => $torrent,
+            'categoryChain' => $this->categories->chainOf((int) $torrent['category_id']),
+            'attributes' => $this->attributes->forTorrent($id),
+            'files' => $this->files->listForTorrent($id),
+            'tags' => $this->tags->listForTorrent($id),
+            'screenshots' => $this->screenshots->listForTorrent($id),
+            'nfo' => $this->torrents->nfoOf($id, false, 'pending'),
+        ];
+    }
+
+    /**
      * Fiche technique d'un torrent actif.
      *
      * @return array{nfo: string, nfo_source: string|null}

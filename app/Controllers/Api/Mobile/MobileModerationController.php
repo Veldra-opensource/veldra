@@ -10,6 +10,7 @@ use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Core\Validation\Validator;
 use AtlasTorrent\Services\Mobile\MobileAdminPresenter;
 use AtlasTorrent\Services\Mobile\MobileGuard;
+use AtlasTorrent\Services\Mobile\MobilePresenter;
 use AtlasTorrent\Services\ReportService;
 use AtlasTorrent\Services\Staff\AdminUserService;
 use AtlasTorrent\Services\Staff\StaffNoteService;
@@ -17,6 +18,7 @@ use AtlasTorrent\Services\Staff\UserNoteService;
 use AtlasTorrent\Services\Staff\WarningService;
 use AtlasTorrent\Services\Torrent\PendingQueueService;
 use AtlasTorrent\Services\Torrent\SwarmRefreshService;
+use AtlasTorrent\Services\Torrent\TorrentBrowser;
 use AtlasTorrent\Services\Torrent\TorrentActionService;
 use AtlasTorrent\Services\Torrent\TorrentValidationService;
 
@@ -42,6 +44,8 @@ final class MobileModerationController
         private readonly WarningService $warnings,
         private readonly AdminUserService $users,
         private readonly UserNoteService $userNotes,
+        private readonly TorrentBrowser $browser,
+        private readonly MobilePresenter $catalog,
     ) {
     }
 
@@ -52,6 +56,28 @@ final class MobileModerationController
         $this->guard->requireAdmin('torrent.validate');
 
         return new JsonResponse($this->present->clean($this->queue->page(max(1, (int) $request->query('page', 1)), 25)));
+    }
+
+    /**
+     * Tout ce que l'auteur a fourni pour un torrent en attente : description,
+     * NFO, attributs, étiquettes, captures, identifiants TMDB/IMDb, fichiers.
+     * L'auteur est toujours nommé ici, même anonyme sur le site : le staff
+     * qui valide doit savoir qui publie.
+     */
+    public function torrent(Request $request): Response
+    {
+        $this->guard->requireAdmin('torrent.validate');
+        $detail = $this->browser->pending((int) $request->route('id'));
+        $t = $detail['torrent'];
+
+        return new JsonResponse([
+            'torrent' => $this->catalog->torrentDetail($detail + ['comments' => []]) + [
+                'uploader' => (string) ($t['uploader_name'] ?? ''),
+                'tvdb_id' => $t['tvdb_id'] ?? null,
+                'category_path' => array_values(array_map(static fn (array $c): string => (string) $c['name'], $detail['categoryChain'] ?? [])),
+                'nfo' => $detail['nfo']['nfo'] ?? null,
+            ],
+        ]);
     }
 
     /**

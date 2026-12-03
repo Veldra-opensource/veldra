@@ -191,6 +191,7 @@ MySQL), maintenance, déploiement, suppression définitive de compte.
 | POST | `/admin/verifier` | `code` ; ouvre l'administration 15 minutes |
 | POST | `/admin/verrouiller` | referme l'administration |
 | GET / POST | `/admin/torrents`, `/admin/torrents/{id}/valider`, `/refuser` (`reason`) | `torrent.validate` |
+| GET | `/admin/torrents/{id}` : fiche d’un torrent **en attente** (description, NFO, attributs, étiquettes, captures, TMDB/IMDb/TVDB, fichiers, chemin de catégorie, auteur toujours nommé) | `torrent.validate` |
 | GET | `/admin/signalements` (`statut`, `page`), `/admin/signalements/{id}` | `moderation.view_reports` |
 | POST | `/admin/signalements/{id}/cloturer` (`decision` handled/rejected, `resolution`) | `moderation.handle_reports` |
 | POST | `/admin/signalements/{id}/notes` (`note`) | `moderation.notes` |
