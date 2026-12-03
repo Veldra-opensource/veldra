@@ -156,6 +156,35 @@ final class NotificationRepository extends Repository
      *
      * @return array<int, array<string, mixed>>
      */
+    /**
+     * Notifications non lues créées ou ravivées après `$since`, pour les
+     * alertes du téléphone.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    /**
+     * Heure de la base : c'est elle qui date les notifications, c'est donc
+     * elle qui sert de repère au téléphone (l'heure de PHP peut différer).
+     */
+    public function now(): string
+    {
+        return (string) $this->connection->scalar('SELECT NOW()');
+    }
+
+    public function unreadSince(int $userId, string $since, int $limit): array
+    {
+        return $this->connection->select(
+            'SELECT n.`id`, n.`type`, n.`title`, n.`url`, n.`occurrences`, n.`created_at`,
+                    u.`username` AS `actor_name`
+             FROM `notifications` n
+             LEFT JOIN `users` u ON u.`id` = n.`actor_id`
+             WHERE n.`user_id` = :user_id AND n.`is_read` = 0 AND n.`created_at` > :since
+             ORDER BY n.`created_at` DESC
+             LIMIT ' . max(1, $limit),
+            ['user_id' => $userId, 'since' => $since],
+        );
+    }
+
     public function paginate(int $userId, int $limit, int $offset): array
     {
         return $this->connection->select(

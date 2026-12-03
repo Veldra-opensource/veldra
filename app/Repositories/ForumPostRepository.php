@@ -72,6 +72,32 @@ final class ForumPostRepository extends Repository
         );
     }
 
+    /**
+     * Derniers messages du forum après `$afterId`, sans ceux de `$excludeUserId`.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function latestAfter(int $afterId, int $excludeUserId, int $limit): array
+    {
+        return $this->connection->select(
+            'SELECT p.`id`, p.`topic_id`, p.`is_first`, p.`created_at`, t.`title` AS `topic_title`,
+                    f.`name` AS `forum_name`, u.`username` AS `author_name`
+             FROM `forum_posts` p
+             JOIN `forum_topics` t ON t.`id` = p.`topic_id`
+             JOIN `forum_forums` f ON f.`id` = t.`forum_id`
+             JOIN `users` u ON u.`id` = p.`author_id`
+             WHERE p.`id` > :after AND p.`author_id` <> :me AND f.`is_active` = 1
+             ORDER BY p.`id` DESC
+             LIMIT ' . max(1, $limit),
+            ['after' => $afterId, 'me' => $excludeUserId],
+        );
+    }
+
+    public function latestId(): int
+    {
+        return (int) $this->connection->scalar('SELECT COALESCE(MAX(`id`), 0) FROM `forum_posts`');
+    }
+
     public function countByTopic(int $topicId): int
     {
         return (int) $this->connection->scalar(

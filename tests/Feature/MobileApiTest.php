@@ -194,6 +194,21 @@ return static function (TestRunner $test): void {
         $connection->execute('DELETE FROM `conversations` WHERE `id` = :id', ['id' => $conversation]);
     }
 
+    // --- Notifications --------------------------------------------------------
+    $premier = $json($appel('GET', '/api/mobile/v1/notifications/nouvelles', [], $jeton, ['forum_tout' => '1']));
+    $test->assert('nouvelles : repère de date fourni', preg_match('/^\d{4}-\d{2}-\d{2} /', (string) ($premier['server_time'] ?? '')) === 1);
+    $test->same('nouvelles : rien au premier passage', [], $premier['notifications'] ?? null);
+    $test->assert('nouvelles : repère du forum fourni', is_int($premier['latest_post_id'] ?? null));
+    $test->assert('nouvelles : pas de compteurs staff pour un membre', array_key_exists('staff', $premier) && $premier['staff'] === null);
+    $container->make(\AtlasTorrent\Services\NotificationService::class)
+        ->notify($userId, 'forum.reply', 'Réponse de test', '/forum', null);
+    $suite = $json($appel('GET', '/api/mobile/v1/notifications/nouvelles', [], $jeton, ['depuis' => date('Y-m-d H:i:s', strtotime((string) $premier['server_time']) - 1)]));
+    $test->assert('nouvelles : la notification apparaît', in_array('Réponse de test', array_column($suite['notifications'] ?? [], 'title'), true));
+    $liste = $json($appel('GET', '/api/mobile/v1/notifications', [], $jeton));
+    $test->assert('notifications : liste', ($liste['unread'] ?? 0) >= 1);
+    $test->same('notifications : tout lu', 200, $appel('POST', '/api/mobile/v1/notifications/tout-lu', [], $jeton)->status());
+    $test->same('notifications : compteur remis à zéro', 0, $json($appel('GET', '/api/mobile/v1/notifications', [], $jeton))['unread'] ?? null);
+
     // --- Forum ---------------------------------------------------------------
     $forum = $json($appel('GET', '/api/mobile/v1/forum', [], $jeton));
     $slug = (string) ($forum['categories'][0]['forums'][0]['slug'] ?? '');

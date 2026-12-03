@@ -203,3 +203,23 @@ MySQL), maintenance, déploiement, suppression définitive de compte.
 | GET / POST | `/admin/chat` (`after` / `content`), `/admin/chat/{id}/supprimer` | `staff.chat` |
 | GET / POST | `/admin/annonces`, `/admin/annonces/{id}/basculer` (`action`), `/supprimer` | `admin.announcements` |
 | GET / POST | `/admin/parametres` (`reglages[clé]`) | `admin.settings` |
+
+## Notifications
+
+L'application vérifie elle-même, en arrière-plan (au plus toutes les 15 minutes
+sur Android) et à chaque ouverture, puis affiche des notifications locales.
+Aucun service tiers (Firebase…) ne reçoit leur contenu ; le serveur ne garde
+aucune trace de ces passages. Le choix des alertes (messages, mentions, sujets
+suivis, tout le forum, file de modération) se règle dans l'application.
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/notifications` | Notifications du site, paginées, et nombre de non lues |
+| POST | `/notifications/{id}/lu`, `/notifications/tout-lu` | Marquer comme lu |
+| GET | `/notifications/nouvelles` | `depuis` (repère `server_time` du passage précédent), `forum_apres` (dernier message vu), `forum_tout=1` |
+
+`/notifications/nouvelles` renvoie : `server_time`, les notifications non lues
+apparues depuis `depuis` (aucune au premier passage), les conversations non
+lues, pour le staff les compteurs `pending_torrents` / `open_reports`, et avec
+`forum_tout=1` les nouveaux messages de tout le forum (hors les siens) après
+`forum_apres`, avec `latest_post_id` comme prochain repère.

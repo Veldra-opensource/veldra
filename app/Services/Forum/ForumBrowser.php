@@ -272,6 +272,22 @@ final class ForumBrowser
         return max(1, (int) $this->config->get('site.pagination.forum_topics', 30));
     }
 
+    /**
+     * Nouveaux messages de tout le forum, pour l'alerte « tout le forum » de
+     * l'application mobile.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function latestPostsAfter(int $afterId, int $userId, int $limit = 15): array
+    {
+        return $this->posts->latestAfter($afterId, $userId, $limit);
+    }
+
+    public function latestPostId(): int
+    {
+        return $this->posts->latestId();
+    }
+
     public function postPerPage(): int
     {
         return max(1, (int) $this->config->get('site.pagination.forum_posts', 20));

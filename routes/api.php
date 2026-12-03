@@ -14,6 +14,7 @@ use AtlasTorrent\Controllers\Api\Mobile\MobileForumController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileGameController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileMessageController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileModerationController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileNotificationController;
 use AtlasTorrent\Middleware\AuthenticateApiToken;
 use AtlasTorrent\Middleware\AuthenticateMobileSession;
 
@@ -81,6 +82,13 @@ $router->group(
             ->setName('api.mobile.chat.mute');
         $router->post('/chat/membres/{userId:\d+}/silence/lever', [MobileChatController::class, 'unmute'])
             ->setName('api.mobile.chat.unmute');
+
+        $router->get('/notifications', [MobileNotificationController::class, 'index'])->setName('api.mobile.notifications');
+        $router->get('/notifications/nouvelles', [MobileNotificationController::class, 'news'])->setName('api.mobile.notifications.news');
+        $router->post('/notifications/tout-lu', [MobileNotificationController::class, 'markAllRead'])
+            ->setName('api.mobile.notifications.all-read');
+        $router->post('/notifications/{id:\d+}/lu', [MobileNotificationController::class, 'markRead'])
+            ->setName('api.mobile.notifications.read');
 
         $router->get('/accueil', [MobileCatalogController::class, 'home'])->setName('api.mobile.home');
         $router->get('/torrents', [MobileCatalogController::class, 'torrents'])->setName('api.mobile.torrents');
