@@ -12,6 +12,7 @@ declare(strict_types=1);
  * @var int $total
  * @var array<int, array<string, mixed>> $recent
  * @var array<int, string> $seeds Statut de seed de l'auteur : seed, no_seed ou unknown.
+ * @var array<int, string> $reminders Date de la dernière relance automatique, par publication.
  * @var string $csrfToken
  */
 
@@ -105,6 +106,11 @@ $SEED_LABELS = [
                     <span class="badge <?= e($seed[1]) ?>" title="Preuve de seed exigée avant validation">
                         <?= e($seed[0]) ?>
                     </span>
+                    <?php if ($seedStatus === 'no_seed' && isset($reminders[(int) $item['id']])) : ?>
+                        <span class="queue__reminder" title="L’auteur a été prévenu automatiquement que sa publication n’est pas en seed">
+                            Auteur relancé · <?= e(relative_time($reminders[(int) $item['id']])) ?>
+                        </span>
+                    <?php endif; ?>
                 </header>
 
                 <details class="queue__details">
