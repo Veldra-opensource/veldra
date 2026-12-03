@@ -12,6 +12,7 @@ use AtlasTorrent\Controllers\Api\Mobile\MobileCatalogController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileChatController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileForumController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileGameController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileHitAndRunController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileMessageController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileModerationController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileNotificationController;
@@ -58,6 +59,8 @@ $router->group(
 // que le formulaire du site. Tout le reste exige une session mobile, dont la
 // portée `mobile` n'est jamais accordée à un jeton personnel.
 $router->post('/api/mobile/v1/connexion', [MobileAuthController::class, 'login'])->setName('api.mobile.login');
+$router->post('/api/mobile/v1/connexion/qr/apercu', [MobileAuthController::class, 'qrPreview'])->setName('api.mobile.login.qr.preview');
+$router->post('/api/mobile/v1/connexion/qr', [MobileAuthController::class, 'qrLogin'])->setName('api.mobile.login.qr');
 
 $router->group(
     ['prefix' => '/api/mobile/v1', 'middleware' => [AuthenticateMobileSession::class]],
@@ -89,6 +92,8 @@ $router->group(
             ->setName('api.mobile.notifications.all-read');
         $router->post('/notifications/{id:\d+}/lu', [MobileNotificationController::class, 'markRead'])
             ->setName('api.mobile.notifications.read');
+
+        $router->get('/hit-and-run', [MobileHitAndRunController::class, 'index'])->setName('api.mobile.hit-and-run');
 
         $router->get('/accueil', [MobileCatalogController::class, 'home'])->setName('api.mobile.home');
         $router->get('/torrents', [MobileCatalogController::class, 'torrents'])->setName('api.mobile.torrents');

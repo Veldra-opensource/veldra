@@ -20,6 +20,8 @@ declare(strict_types=1);
  * @var string|null $newToken
  * @var string $section
  * @var string $rssKey
+ * @var string|null $mobileQr
+ * @var int $mobileQrMinutes
  * @var string $siteUrl
  * @var string $csrfToken
  */
@@ -149,6 +151,38 @@ ob_start();
             Régénérer la clé RSS
         </button>
     </p>
+</section>
+
+<section class="card settings__card" id="qr-mobile">
+    <h3 class="settings__section">Se connecter avec mon QR code</h3>
+
+    <p class="settings__note">
+        Connectez l’application mobile Veldra sans retaper votre mot de passe :
+        confirmez votre code secret, puis scannez le QR code depuis l’écran de
+        connexion de l’application. Il ne sert qu’une fois et expire au bout de
+        <?= e($mobileQrMinutes) ?> minutes. Ne le montrez à personne : il ouvre
+        une session sur votre compte.
+    </p>
+
+    <?php if ($mobileQr !== null) : ?>
+        <div class="settings__qr">
+            <?php /* SVG produit par AtlasTorrent\Support\QrCode : chiffres et balises fixes uniquement. */ ?>
+            <?= $mobileQr ?>
+            <p class="field__hint">Scannez-le maintenant : il expire dans <?= e($mobileQrMinutes) ?> minutes.</p>
+        </div>
+    <?php else : ?>
+        <form class="form settings__inline-form" method="post" action="/parametres/acces/qr-mobile">
+            <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+            <div class="field">
+                <label class="field__label" for="qr-secret-code">Code secret</label>
+                <input class="field__input" id="qr-secret-code" type="password" name="secret_code"
+                       inputmode="numeric" autocomplete="off" maxlength="20" required>
+            </div>
+            <div class="form-actions">
+                <button class="button button--primary" type="submit">Afficher mon QR code</button>
+            </div>
+        </form>
+    <?php endif; ?>
 </section>
 
 <section class="card settings__card">

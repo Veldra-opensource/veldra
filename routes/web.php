@@ -201,6 +201,7 @@ $router->post('/parametres/supprimer', [ProfileSettingsController::class, 'destr
 $router->get('/parametres/acces', [AccessSettingsController::class, 'index'])->setName('settings.access');
 $router->post('/parametres/acces/passkey', [AccessSettingsController::class, 'regeneratePasskey'])->setName('settings.passkey');
 $router->post('/parametres/acces/rss', [AccessSettingsController::class, 'regenerateRssKey'])->setName('settings.rss-key');
+$router->post('/parametres/acces/qr-mobile', [AccessSettingsController::class, 'createMobileQr'])->setName('settings.mobile-qr');
 $router->post('/parametres/acces/jetons', [AccessSettingsController::class, 'createToken'])->setName('settings.token.create');
 $router->post('/parametres/acces/jetons/{id:\d+}/publication', [AccessSettingsController::class, 'toggleUploadScope'])->setName('settings.token.upload');
 $router->post('/parametres/acces/jetons/{id:\d+}/revoquer', [AccessSettingsController::class, 'revokeToken'])->setName('settings.token.revoke');

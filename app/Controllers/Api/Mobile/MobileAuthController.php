@@ -15,6 +15,7 @@ use AtlasTorrent\Services\AuthService;
 use AtlasTorrent\Services\LoginSuccessLimit;
 use AtlasTorrent\Services\LoginThrottle;
 use AtlasTorrent\Services\Mobile\MobileGuard;
+use AtlasTorrent\Services\Mobile\MobileQrLoginService;
 use AtlasTorrent\Services\Mobile\MobileSessionService;
 use AtlasTorrent\Services\PermissionService;
 use AtlasTorrent\Services\Staff\MaintenanceService;
@@ -44,7 +45,77 @@ final class MobileAuthController
         private readonly MobileSessionService $sessions,
         private readonly ApiContext $context,
         private readonly UploadEligibilityService $eligibility,
+        private readonly MobileQrLoginService $qr,
     ) {
+    }
+
+    /**
+     * Pseudo du compte auquel un QR code donnerait accès, sans le consommer :
+     * l'application le fait confirmer avant de se connecter.
+     */
+    public function qrPreview(Request $request): Response
+    {
+        if (($refus = $this->qrGate($request)) !== null) {
+            return $refus;
+        }
+
+        $userId = $this->qr->peek($request->string('code'));
+
+        if ($userId === null) {
+            $this->throttle->recordOriginFailure($request);
+
+            return $this->refus(401, 'qr_invalide', 'Ce QR code a expiré ou a déjà servi. Générez-en un nouveau sur le site.');
+        }
+
+        return new JsonResponse(['username' => $this->users->findById($userId)?->username ?? '']);
+    }
+
+    /**
+     * Connexion par QR code : le code est consommé, une session mobile
+     * est ouverte, exactement comme après la saisie des trois facteurs.
+     */
+    public function qrLogin(Request $request): Response
+    {
+        if (($refus = $this->qrGate($request)) !== null) {
+            return $refus;
+        }
+
+        $userId = $this->qr->consume($request->string('code'));
+
+        if ($userId === null) {
+            $this->throttle->recordOriginFailure($request);
+
+            return $this->refus(401, 'qr_invalide', 'Ce QR code a expiré ou a déjà servi. Générez-en un nouveau sur le site.');
+        }
+
+        if ($this->maintenance->isMaintenance() && !$this->permissions->has($userId, 'admin.access')) {
+            return $this->refus(503, 'maintenance', 'Le site est en maintenance. Réessayez dans un moment.');
+        }
+
+        $session = $this->sessions->open($userId, mb_substr($request->string('device'), 0, 60));
+
+        return new JsonResponse([
+            'token' => $session['token'],
+            'expires_at' => $session['expires_at'],
+            'user' => $this->profile($userId),
+        ]);
+    }
+
+    /**
+     * Refus communs aux deux étapes du QR code : application désactivée,
+     * ou origine qui accumule les codes faux (balayage).
+     */
+    private function qrGate(Request $request): ?Response
+    {
+        if (!$this->sessions->enabled()) {
+            return $this->refus(503, 'mobile_desactive', 'La connexion depuis l’application est désactivée pour le moment.');
+        }
+
+        if ($this->throttle->originBlocked($request)) {
+            return $this->refus(429, 'trop_de_tentatives', 'Trop de tentatives. Réessayez dans quelques minutes.');
+        }
+
+        return null;
     }
 
     public function login(Request $request): Response

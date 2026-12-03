@@ -11,13 +11,16 @@ use AtlasTorrent\Core\Config;
 use AtlasTorrent\Core\Exceptions\ForbiddenException;
 use AtlasTorrent\Core\Http\Request;
 use AtlasTorrent\Core\Http\Response;
+use AtlasTorrent\Core\Security\RateLimiter;
 use AtlasTorrent\Core\Session\SessionStore;
 use AtlasTorrent\Core\View\View;
 use AtlasTorrent\Repositories\UserCredentialRepository;
 use AtlasTorrent\Services\AccountService;
 use AtlasTorrent\Services\ApiTokenService;
 use AtlasTorrent\Services\AuthService;
+use AtlasTorrent\Services\Mobile\MobileQrLoginService;
 use AtlasTorrent\Services\Torrent\AnnounceUrlBuilder;
+use AtlasTorrent\Support\QrCode;
 
 /**
  * Réglages — accès : clé d'announce et jetons d'API.
@@ -30,6 +33,12 @@ final class AccessSettingsController extends Controller
     /** Clé de session portant le jeton fraîchement créé. */
     private const TOKEN_KEY = '__new_api_token';
 
+    /** Clé de session portant le QR code de connexion à afficher une fois. */
+    private const QR_KEY = '__mobile_qr';
+
+    /** Essais du code secret avant de fermer la session. */
+    private const QR_MAX_ATTEMPTS = 5;
+
     public function __construct(
         View $view,
         SessionStore $session,
@@ -41,6 +50,8 @@ final class AccessSettingsController extends Controller
         private readonly UserRssKeyRepository $rssKeys,
         private readonly Config $config,
         private readonly ?PublicUrl $publicUrlService = null,
+        private readonly ?MobileQrLoginService $mobileQr = null,
+        private readonly ?RateLimiter $limiter = null,
     ) {
         parent::__construct($view, $session);
     }
@@ -67,6 +78,10 @@ final class AccessSettingsController extends Controller
             // faire chercher : c'est la page où l'on vient quand une
             // application demande « votre clé ».
             'rssKey' => $this->rssKeys->rssKey($userId),
+            // QR code de connexion de l'application : affiché une seule fois,
+            // juste après sa création, sous forme de SVG généré ici.
+            'mobileQr' => $this->qrSvg(),
+            'mobileQrMinutes' => intdiv(MobileQrLoginService::TTL_SECONDS, 60),
             'siteUrl' => $this->publicUrl(),
         ])->withHeaders(['Cache-Control' => 'private, no-store']);
     }
@@ -97,6 +112,56 @@ final class AccessSettingsController extends Controller
         $this->flash('warning', 'Clé RSS régénérée. Mettez à jour votre agrégateur.');
 
         return $this->redirect('/parametres/acces');
+    }
+
+    /**
+     * Crée un QR code de connexion pour l'application mobile.
+     *
+     * Le code secret est redemandé : le QR code ouvre une session, il ne doit
+     * pas pouvoir être obtenu d'un simple coup d'œil sur un navigateur resté
+     * ouvert.
+     */
+    public function createMobileQr(Request $request): Response
+    {
+        $data = $this->validate($request, ['secret_code' => 'required|string|max:20']);
+        $code = preg_replace('/\s+/u', '', (string) $data['secret_code']) ?? '';
+        $cle = 'qr-mobile:secret:' . $this->userId();
+
+        // Le code secret est le second facteur : on ne le laisse pas deviner
+        // depuis une session de navigateur restée ouverte. Après 5 essais
+        // faux, la session est fermée.
+        if ($this->limiter?->tooManyAttempts($cle, self::QR_MAX_ATTEMPTS)) {
+            $this->auth->logout();
+
+            return $this->redirect('/connexion');
+        }
+
+        if ($this->mobileQr === null || !$this->auth->verifySecretCode($this->userId(), $code)) {
+            $essais = $this->limiter?->hit($cle, 900) ?? 0;
+
+            if ($essais >= self::QR_MAX_ATTEMPTS) {
+                $this->auth->logout();
+
+                return $this->redirect('/connexion');
+            }
+
+            $this->flash('danger', 'Code secret incorrect.');
+
+            return $this->redirect('/parametres/acces#qr-mobile');
+        }
+
+        $this->limiter?->clear($cle);
+
+        $this->session->flash(self::QR_KEY, $this->mobileQr->issue($this->userId()));
+
+        return $this->redirect('/parametres/acces#qr-mobile');
+    }
+
+    private function qrSvg(): ?string
+    {
+        $code = $this->session->getFlash(self::QR_KEY);
+
+        return is_string($code) ? QrCode::svg($code, 260) : null;
     }
 
     public function regeneratePasskey(Request $request): Response
