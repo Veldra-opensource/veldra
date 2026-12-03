@@ -12,6 +12,8 @@ namespace AtlasTorrent\Core\Text;
  * ici. Aucun script n'est rendu ; les seules ressources externes autorisées
  * sont les images TMDB et zupimages (SECURITY.md).
  *
+ * Une présentation écrite en BBCode est d'abord traduite (BbCode).
+ *
  * Sous-ensemble supporté : titres, listes, citations, code (bloc et en ligne),
  * gras, italique, barré `~~texte~~`, liens `[texte](url)` ou URL nues http(s),
  * mentions `@membre`, images `![alt](url)` et vidéos `![video](url)`.
@@ -64,7 +66,7 @@ final class Markdown
     {
         $knownUsernames = $knownUsernames === [] ? $this->knownUsernames : $knownUsernames;
 
-        return $this->blocks($this->escape($text), $knownUsernames);
+        return $this->blocks($this->escape(BbCode::toMarkdown($text)), $knownUsernames);
     }
 
     /**

@@ -363,6 +363,11 @@ YouTube (URL nue, lien texte ou miniature cliquable) devient un lecteur
 seul et autorisé par `frame-src`. La miniature `img.youtube.com` n'est jamais
 chargée. Le lecteur ne charge rien avant d'être visible (`loading="lazy"`).
 
+Une présentation écrite en BBCode (`[img]`, `[b]`, `[url]`, `[color]`…) est
+d'abord traduite en Markdown (`app/Core/Text/BbCode.php`), puis rendue par le
+même moteur : mêmes échappements, mêmes hôtes d'images et de vidéos. Couleurs,
+tailles et alignements sont retirés, jamais transmis au HTML.
+
 ### HTTPS
 
 Obligatoire.

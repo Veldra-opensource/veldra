@@ -1,0 +1,229 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AtlasTorrent\Core\Text;
+
+/**
+ * Traduit le BBCode des présentations en Markdown du site.
+ *
+ * Beaucoup de teams copient une présentation écrite pour d'autres trackers,
+ * en BBCode (`[img]`, `[b]`, `[color]`, `[table]`…). Le site ne rend que son
+ * Markdown : sans traduction, ces présentations s'affichent en balises brutes
+ * et aucune image n'apparaît.
+ *
+ * La sortie est du Markdown ordinaire, rendu ensuite par Markdown — mêmes
+ * échappements, mêmes règles d'images et de vidéos (SECURITY.md). Ce qui n'a
+ * pas d'équivalent (couleur, police, alignement, souligné) est retiré en
+ * gardant le texte. Les blocs de code ``` ne sont jamais touchés.
+ */
+final class BbCode
+{
+    /** Balises sans équivalent : on retire la balise, on garde le contenu. */
+    private const STRIPPED = 'color|colour|font|size|center|left|right|align|justify|indent|u|sup|sub|spoiler|hide|highlight|table|tbody|thead|tr';
+
+    /** Toute balise reconnue : sans aucune, le texte n'est pas du BBCode. */
+    private const KNOWN = 'b|i|s|strike|del|url|img|quote|list|code|hr|youtube|video|td|th|' . self::STRIPPED;
+
+    /** Gras, italique, barré : balise BBCode → marqueur Markdown. */
+    private const EMPHASIS = ['b' => '**', 'i' => '*', 's' => '~~', 'strike' => '~~', 'del' => '~~'];
+
+    /** Garde-fou contre une imbrication pathologique. */
+    private const MAX_PASSES = 20;
+
+    public static function toMarkdown(string $text): string
+    {
+        // Rien à traduire : le texte Markdown ressort tel quel.
+        if (preg_match('#\[/?(?:' . self::KNOWN . ')(?:=[^\]\n]*|\s+[a-z-]+=[^\]\n]*)?\]#i', $text) !== 1) {
+            return $text;
+        }
+
+        $parts = preg_split('/^(```[^\n]*\n.*?^```[ \t]*$)/msu', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
+
+        foreach ($parts as $i => $part) {
+            if ($i % 2 === 0) {
+                $parts[$i] = self::convert($part);
+            }
+        }
+
+        return implode('', $parts);
+    }
+
+    private static function convert(string $text): string
+    {
+        $text = self::code($text);
+        $text = self::media($text);
+        $text = self::headings($text);
+        $text = self::innermost($text, 'url', static function (string $content, string $arg): string {
+            $target = trim($arg, " \"'");
+
+            if ($target === '') {
+                return trim($content);
+            }
+
+            $content = trim($content);
+
+            return $content === '' ? $target : '[' . $content . '](' . $target . ')';
+        });
+
+        foreach (self::EMPHASIS as $tag => $marker) {
+            $text = self::innermost(
+                $text,
+                $tag,
+                static fn (string $content): string => self::wrapLines($content, $marker),
+            );
+        }
+
+        $text = self::innermost($text, 'quote', static function (string $content): string {
+            $lines = preg_split('/\R/u', trim($content)) ?: [];
+
+            return "\n" . implode("\n", array_map(static fn (string $l): string => '>' . $l, $lines)) . "\n";
+        });
+
+        $text = self::lists($text);
+
+        // Une cellule ou une ligne de tableau devient un passage à la ligne :
+        // pas de tableau en Markdown du site, mais le contenu reste lisible.
+        $text = preg_replace('#\[/t[dh]\]|\[/tr\]#i', "\n", $text) ?? $text;
+        $text = preg_replace('#\[t[dh](?:=[^\]\n]*|\s+[a-z-]+=[^\]\n]*)?\]#i', '', $text) ?? $text;
+        $text = preg_replace('#\[hr\]#i', "\n---\n", $text) ?? $text;
+        $text = preg_replace('#\[/?(?:' . self::STRIPPED . ')(?:=[^\]\n]*|\s+[a-z-]+=[^\]\n]*)?\]#i', '', $text) ?? $text;
+
+        // Les balises orphelines (fermeture sans ouverture) ne doivent pas
+        // rester visibles.
+        $text = preg_replace('#\[/(?:b|i|s|strike|del|url|quote|list|img|youtube|video)\]#i', '', $text) ?? $text;
+
+        // Pas plus d'une ligne vide d'affilée : les tableaux en laissent beaucoup.
+        return preg_replace('/\n{3,}/u', "\n\n", $text) ?? $text;
+    }
+
+    /** `[code]…[/code]` devient un bloc ``` ; son contenu n'est plus traduit. */
+    private static function code(string $text): string
+    {
+        return preg_replace_callback(
+            '#\[code\](.*?)\[/code\]#is',
+            static fn (array $m): string => "\n```\n" . trim($m[1], "\r\n") . "\n```\n",
+            $text,
+        ) ?? $text;
+    }
+
+    /** Images et vidéos : la validation des hôtes reste celle de Markdown. */
+    private static function media(string $text): string
+    {
+        $text = preg_replace_callback(
+            '#\[img(?:=(\d{1,4})(?:x(\d{1,4}))?|\s+[a-z-]+=[^\]\n]*)?\]\s*(\S+?)\s*\[/img\]#i',
+            static function (array $m): string {
+                $size = '';
+
+                if ($m[1] !== '') {
+                    $size = ' =' . $m[1] . ($m[2] !== '' ? 'x' . $m[2] : '');
+                } elseif (preg_match('/width="?(\d{1,4})/i', $m[0], $w) === 1) {
+                    $size = ' =' . $w[1];
+                }
+
+                return '![](' . $m[3] . $size . ')';
+            },
+            $text,
+        ) ?? $text;
+
+        $text = preg_replace_callback(
+            '#\[youtube\]\s*([A-Za-z0-9_-]{11})\s*\[/youtube\]#i',
+            static fn (array $m): string => "\nhttps://www.youtube.com/watch?v=" . $m[1] . "\n",
+            $text,
+        ) ?? $text;
+
+        return preg_replace_callback(
+            '#\[(?:video|youtube)\]\s*(https?://\S+?)\s*\[/(?:video|youtube)\]#i',
+            static fn (array $m): string => '![video](' . $m[1] . ')',
+            $text,
+        ) ?? $text;
+    }
+
+    /**
+     * Une ligne entière en grande taille est un titre de présentation :
+     * `[size=5]` et plus deviennent `##`, `[size=6]` et plus `#`.
+     */
+    private static function headings(string $text): string
+    {
+        return preg_replace_callback(
+            '#^[ \t]*\[size=(\d{1,2})(?:pt|px)?\]([^\n]+?)\[/size\][ \t]*$#mi',
+            static function (array $m): string {
+                $size = (int) $m[1];
+
+                if ($size < 5 || $size > 7) {
+                    return $m[0];
+                }
+
+                return ($size >= 6 ? '# ' : '## ') . $m[2];
+            },
+            $text,
+        ) ?? $text;
+    }
+
+    /**
+     * Remplace une balise appariée, de l'intérieur vers l'extérieur, pour que
+     * les imbrications (`[b][b]…[/b][/b]`) soient traduites correctement.
+     *
+     * @param callable(string, string): string $replace Reçoit le contenu et l'argument `=…`.
+     */
+    private static function innermost(string $text, string $tag, callable $replace): string
+    {
+        $pattern = '#\[' . $tag . '(?:=([^\]\n]*))?\]((?:(?!\[/?' . $tag . '(?:=[^\]\n]*)?\]).)*)\[/' . $tag . '\]#isu';
+
+        for ($pass = 0; $pass < self::MAX_PASSES; ++$pass) {
+            $next = preg_replace_callback(
+                $pattern,
+                static fn (array $m): string => $replace($m[2], $m[1]),
+                $text,
+                -1,
+                $count,
+            );
+
+            if ($next === null || $count === 0) {
+                break;
+            }
+
+            $text = $next;
+        }
+
+        return $text;
+    }
+
+    /**
+     * Le Markdown du site met en forme ligne par ligne : un `[b]` qui couvre
+     * plusieurs lignes est refermé puis rouvert sur chacune.
+     */
+    private static function wrapLines(string $content, string $marker): string
+    {
+        $lines = preg_split('/(\R)/u', $content, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
+
+        foreach ($lines as $i => $line) {
+            if ($i % 2 === 0 && trim($line) !== '') {
+                $lines[$i] = $marker . trim($line) . $marker;
+            }
+        }
+
+        return implode('', $lines);
+    }
+
+    /** `[list][*]…[/list]` devient une liste `-` (ou `1.` pour `[list=1]`). */
+    private static function lists(string $text): string
+    {
+        return self::innermost($text, 'list', static function (string $content, string $arg): string {
+            $items = preg_split('#\[\*\]#', $content) ?: [];
+            array_shift($items);
+            $ordered = $arg !== '';
+            $out = [];
+
+            foreach ($items as $n => $item) {
+                $item = trim(preg_replace('/\s*\R\s*/u', ' ', $item) ?? $item);
+
+                if ($item !== '') {
+                    $out[] = ($ordered ? ($n + 1) . '. ' : '- ') . $item;
+                }
+            }
+
+            return "\n" . implode("\n", $out) . "\n";
+        });
+    }
+}
