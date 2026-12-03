@@ -11,6 +11,7 @@ import { initTheme } from './theme.js';
 import { applyDataDrivenStyles, initColorSync, initConfirmations, initDropdowns, initSearchShortcut, initSecrets, initSidebar, initSidebarCollapse } from './ui.js';
 import { initDashboard } from './dashboard.js';
 import { initForum } from './forum.js';
+import { initMessageReplies } from './messages-thread.js';
 import { initCommentVotes, initNfoModal, initTorrents } from './torrents.js';
 import { initCatalogNews } from './catalog-news.js';
 import { initRankings } from './rankings.js';
@@ -43,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initColorSync();
     initDashboard();
     initForum();
+    initMessageReplies();
     initTorrents();
     initCatalogNews();
     initNfoModal();

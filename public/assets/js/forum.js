@@ -379,7 +379,9 @@ function initQuotes() {
                 .split('\n')
                 .map((line) => '> ' + line)
                 .join('\n');
-            const author = button.closest('.post')?.querySelector('.post__name')?.textContent ?? '';
+            const author = button.dataset.quoteAuthor
+                ?? button.closest('.post')?.querySelector('.post__name')?.textContent
+                ?? '';
 
             const quote = '> ' + author.trim() + ' a écrit :\n>\n' + lines + '\n\n';
             insertAtCursor(textarea, quote);

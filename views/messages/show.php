@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Fil d'une conversation : messages, participants, réponse.
+ * Fil d'une conversation : réponse, messages (du plus récent au plus ancien), participants.
  *
  * Aucune action de suppression n'est proposée : un message se corrige. Quitter
  * la conversation ne supprime rien pour les autres membres.
@@ -107,6 +107,32 @@ $title = $subject !== ''
     </div>
 </header>
 
+<?php // Le fil est à rebours : la réponse se place en haut, près des derniers
+      // messages. « Répondre » ou « Citer » la déplace sous le message visé. ?>
+<section class="reply pm-reply" id="repondre" data-reply-box>
+    <h2 class="reply__title">Votre réponse</h2>
+
+    <form method="post" action="/messages/<?= e($conversationId) ?>/repondre">
+        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+
+        <?= $view->include('components.editor', [
+            'name' => 'content',
+            'label' => 'Votre réponse',
+            'hint' => 'Markdown accepté : **gras**, *italique*, ~~barré~~, `code`, liens et images.',
+            'required' => true,
+            'draftKey' => 'messages-reply-' . $conversationId,
+            'previewUrl' => '/messages/preview',
+            'uploadUrl' => '/messages/attachments/depot',
+            'allowUpload' => $can('message.attach'),
+        ]) ?>
+
+        <div class="form-actions">
+            <button class="button button--primary" type="submit">Envoyer</button>
+            <button class="button button--ghost" type="button" data-reply-reset hidden>Remettre en haut</button>
+        </div>
+    </form>
+</section>
+
 <?php if ($messages === []) : ?>
     <?= $view->include('components.empty', [
         'icon' => 'inbox',
@@ -141,6 +167,11 @@ $title = $subject !== ''
                         <?php if ($message['is_edited']) : ?>
                             <span class="pm__edited" title="Modifié le <?= e($message['edited_at']) ?>">modifié</span>
                         <?php endif; ?>
+
+                        <button type="button" class="post__tool" data-reply-here>Répondre</button>
+                        <button type="button" class="post__tool" data-reply-here data-quote
+                                data-quote-author="<?= e($message['sender_name']) ?>"
+                                data-quote-source="<?= e($message['content']) ?>">Citer</button>
 
                         <?php if (!$message['is_own']) : ?>
                             <a class="post__tool"
@@ -195,26 +226,4 @@ $title = $subject !== ''
     ]) ?>
 <?php endif; ?>
 
-<section class="reply">
-    <h2 class="reply__title">Votre réponse</h2>
-
-    <form method="post" action="/messages/<?= e($conversationId) ?>/repondre">
-        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-
-        <?= $view->include('components.editor', [
-            'name' => 'content',
-            'label' => 'Votre réponse',
-            'hint' => 'Markdown accepté : **gras**, *italique*, ~~barré~~, `code`, liens et images.',
-            'required' => true,
-            'draftKey' => 'messages-reply-' . $conversationId,
-            'previewUrl' => '/messages/preview',
-            'uploadUrl' => '/messages/attachments/depot',
-            'allowUpload' => $can('message.attach'),
-        ]) ?>
-
-        <div class="form-actions">
-            <button class="button button--primary" type="submit">Envoyer</button>
-        </div>
-    </form>
-</section>
 <?php $view->stop(); ?>
