@@ -8,6 +8,7 @@ use AtlasTorrent\Core\Env;
 use AtlasTorrent\Core\Exceptions\DatabaseException;
 use AtlasTorrent\Core\Log\Logger;
 use AtlasTorrent\Repositories\TorrentPublishRepository;
+use AtlasTorrent\Repositories\TorrentSeedReminderRepository;
 use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Services\Torrent\PendingQueueService;
 use AtlasTorrent\Services\Torrent\SeedVerificationService;
@@ -93,6 +94,7 @@ return static function (TestRunner $test): void {
     $queue = new PendingQueueService(
         new TorrentPublishRepository($connection),
         new SeedVerificationService(new TrackerClient($config, $http, $logger)),
+        new TorrentSeedReminderRepository($connection),
     );
 
     try {

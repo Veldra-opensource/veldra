@@ -25,6 +25,11 @@ $previewUrl = $torrent['preview_filename'] !== null
     ? '/captures/' . e((string) $torrent['preview_filename'])
     : null;
 
+// Date de mise à disposition : la validation pour un torrent passé par la
+// file, le dépôt sinon.
+$disponibleLe = strtotime((string) ($torrent['available_at'] ?? $torrent['created_at'] ?? ''));
+$disponibleLe = $disponibleLe === false ? null : $disponibleLe;
+
 $teamName = $torrent['team_name'] !== null ? (string) $torrent['team_name'] : null;
 
 // Un uploader désengagé a laissé sa release au catalogue : son pseudo ne
@@ -45,6 +50,7 @@ $teamColor = isset($torrent['team_color'])
         : null;
 ?>
 <article class="card card--interactive torrent<?= $teamName !== null ? ' torrent--team' : '' ?>" data-torrent-card
+         <?php if ($disponibleLe !== null) : ?>data-available-at="<?= e($disponibleLe) ?>"<?php endif; ?>
          <?php if ($previewUrl !== null) : ?>
              data-preview-url="<?= $previewUrl ?>" data-preview-title="<?= e($torrent['title']) ?>"
          <?php endif; ?>>
@@ -69,6 +75,8 @@ $teamColor = isset($torrent['team_color'])
             <span class="team-tag__suffix">publication individuelle</span>
         </span>
     <?php endif; ?>
+
+        <span class="torrent__new" data-new-badge hidden>Nouveau</span>
 
         <?php if ((int) ($torrent['is_exclusive'] ?? 0) === 1) : ?>
             <span class="torrent__exclusive">Exclu</span>
@@ -125,6 +133,15 @@ $teamColor = isset($torrent['team_color'])
                 <span><?= e(format_bytes((int) $torrent['size_bytes'])) ?></span>
                 <span>·</span>
                 <span><?= e($torrent['file_count']) ?> fichier<?= (int) $torrent['file_count'] > 1 ? 's' : '' ?></span>
+                <?php if ($disponibleLe !== null) : ?>
+                    <span>·</span>
+                    <span>
+                        <time class="torrent__date" datetime="<?= e(date('c', $disponibleLe)) ?>"
+                              title="Mis en ligne le <?= e(date('d/m/Y à H\hi', $disponibleLe)) ?>">
+                            <?= e(date('d/m/Y H\hi', $disponibleLe)) ?>
+                        </time>
+                    </span>
+                <?php endif; ?>
                 <?php if ($teamName !== null && $afficherUploader) : ?>
                     <?php // L'uploader reste lisible : la team publie, mais
                           // quelqu'un en porte la responsabilité. ?>
