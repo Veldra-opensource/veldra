@@ -130,6 +130,10 @@ return static function (TestRunner $test): void {
     $test->same('site : bon code secret, un QR valable', 1, (int) $connection->scalar('SELECT COUNT(*) FROM `mobile_qr_logins` WHERE `user_id` = :u AND `used_at` IS NULL AND `expires_at` > NOW()', ['u' => $userId]));
     $container->make(\AtlasTorrent\Core\View\View::class)->share('csrfToken', 'test');
     $test->assert('site : la page affiche le QR code une fois', str_contains($page->index()->content(), '<svg'));
+    for ($i = 0; $i < 5; $i++) {
+        $page->createMobileQr(Request::create('POST', '/parametres/acces/qr-mobile', [], ['secret_code' => '99999999']));
+    }
+    $test->same('site : 5 codes secrets faux ferment la session', null, $sessionWeb->get('__user_id'));
     $sessionWeb->forget('__user_id');
 
     // --- Accès avec le jeton -------------------------------------------------
