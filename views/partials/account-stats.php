@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Ratio et points bonus, en un coup d'œil, à côté du compte.
  *
- * Deux chiffres seulement : le détail reste sur les pages Ratio et
+ * Quelques chiffres seulement : le détail reste sur les pages Ratio et
  * Récompenses, vers lesquelles chaque pastille mène. Les valeurs viennent de
  * l'utilisateur déjà chargé pour la page, sans requête de plus.
  *
@@ -25,6 +25,10 @@ $ratioState = match (true) {
     $ratio >= User::RATIO_FAIR => 'moyen',
     default => 'faible',
 };
+// Upload effectif, comme le ratio : l'upload acheté avec les points compte.
+// Virgule décimale, comme le ratio affiché juste à côté.
+$uploadDisplay = str_replace('.', ',', format_bytes($user->effectiveUpload(), 1));
+$downloadDisplay = str_replace('.', ',', format_bytes($user->downloaded, 1));
 $ratioDisplay = number_format($ratio ?? 0.0, 2, ',', ' ');
 $pointsFull = number_format(floor($user->bonusPoints), 0, ',', ' ');
 // Au-delà de six chiffres, la pastille déborderait sur un téléphone : le
@@ -34,6 +38,18 @@ $pointsDisplay = $user->bonusPoints >= 100_000
     : $pointsFull;
 ?>
 <div class="account-stats">
+    <a class="account-stats__item account-stats__item--transfer" href="/ratio"
+       title="Envoyé (upload)" aria-label="Upload : <?= e($uploadDisplay) ?>">
+        <?= $view->include('components.icon', ['name' => 'upload', 'class' => 'account-stats__icon']) ?>
+        <span class="account-stats__value"><?= e($uploadDisplay) ?></span>
+    </a>
+
+    <a class="account-stats__item account-stats__item--transfer" href="/ratio"
+       title="Reçu (download)" aria-label="Download : <?= e($downloadDisplay) ?>">
+        <?= $view->include('components.icon', ['name' => 'download', 'class' => 'account-stats__icon']) ?>
+        <span class="account-stats__value"><?= e($downloadDisplay) ?></span>
+    </a>
+
     <a class="account-stats__item account-stats__item--<?= e($ratioState) ?>" href="/ratio"
        title="Votre ratio" aria-label="Ratio : <?= e($ratioDisplay) ?>">
         <?= $view->include('components.icon', ['name' => 'ratio', 'class' => 'account-stats__icon']) ?>
