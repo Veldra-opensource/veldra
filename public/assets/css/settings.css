@@ -802,3 +802,19 @@
 .hnr-tiers__decay-note {
     opacity: 0.8;
 }
+
+/* QR code de connexion de l'application mobile : fond blanc imposé par le
+   SVG lui-même, pour rester lisible par l'appareil photo dans les deux thèmes. */
+.settings__qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+}
+
+.settings__qr svg {
+    max-width: 100%;
+    height: auto;
+    border-radius: var(--space-2);
+}

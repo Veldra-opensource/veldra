@@ -58,6 +58,8 @@ $router->group(
 // que le formulaire du site. Tout le reste exige une session mobile, dont la
 // portée `mobile` n'est jamais accordée à un jeton personnel.
 $router->post('/api/mobile/v1/connexion', [MobileAuthController::class, 'login'])->setName('api.mobile.login');
+$router->post('/api/mobile/v1/connexion/qr/apercu', [MobileAuthController::class, 'qrPreview'])->setName('api.mobile.login.qr.preview');
+$router->post('/api/mobile/v1/connexion/qr', [MobileAuthController::class, 'qrLogin'])->setName('api.mobile.login.qr');
 
 $router->group(
     ['prefix' => '/api/mobile/v1', 'middleware' => [AuthenticateMobileSession::class]],

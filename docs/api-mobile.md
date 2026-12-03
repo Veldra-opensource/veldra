@@ -223,3 +223,19 @@ apparues depuis `depuis` (aucune au premier passage), les conversations non
 lues, pour le staff les compteurs `pending_torrents` / `open_reports`, et avec
 `forum_tout=1` les nouveaux messages de tout le forum (hors les siens) après
 `forum_apres`, avec `latest_post_id` comme prochain repère.
+
+## Connexion par QR code
+
+Sur le site, **Paramètres → Accès**, section « Se connecter avec mon QR code » :
+le membre confirme son code secret et obtient un QR code (contenu
+`veldra-qr:` suivi de 256 bits aléatoires), généré sans service tiers
+(`Support\QrCode`). Il ne sert qu'une fois, expire en 2 minutes, et un nouveau
+code annule le précédent. Seule son empreinte est stockée (`mobile_qr_logins`).
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| POST | `/connexion/qr/apercu` | `code` → `username`, sans consommer le code (l'application fait confirmer le compte) |
+| POST | `/connexion/qr` | `code`, `device` → même réponse que `/connexion` |
+
+Les codes faux comptent dans la limite par origine de la connexion classique
+(`LoginThrottle`) : un balayage est bloqué comme une attaque sur les mots de passe.

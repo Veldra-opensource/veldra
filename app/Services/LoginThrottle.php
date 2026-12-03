@@ -122,6 +122,20 @@ final class LoginThrottle
      * Salée avec la clé applicative : le contenu du cache ne permet pas de
      * retrouver une adresse, même pour qui le lirait.
      */
+    /**
+     * Origine bloquée, sans pseudo : pour la connexion par QR code, où le
+     * seul secret présenté est le code lui-même.
+     */
+    public function originBlocked(Request $request): bool
+    {
+        return $this->limiter->tooManyAttempts($this->originKey($request), $this->maxAttempts() * 3);
+    }
+
+    public function recordOriginFailure(Request $request): void
+    {
+        $this->limiter->hit($this->originKey($request), $this->decaySeconds());
+    }
+
     private function originKey(Request $request): string
     {
         $address = $request->clientAddress($this->trustedProxies()) ?? 'inconnue';

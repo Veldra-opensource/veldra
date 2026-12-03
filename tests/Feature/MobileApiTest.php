@@ -104,6 +104,34 @@ return static function (TestRunner $test): void {
         ['u' => $userId],
     ));
 
+    // --- Connexion par QR code -----------------------------------------------
+    $qr = $container->make(\AtlasTorrent\Services\Mobile\MobileQrLoginService::class);
+    $code = $qr->issue($userId);
+    $test->same('QR : l’aperçu donne le pseudo', $username, $json($appel('POST', '/api/mobile/v1/connexion/qr/apercu', ['code' => $code]))['username'] ?? null);
+    $parQr = $json($appel('POST', '/api/mobile/v1/connexion/qr', ['code' => $code, 'device' => 'Test QR']));
+    $test->assert('QR : session ouverte', str_starts_with((string) ($parQr['token'] ?? ''), 'veldra_m_'));
+    $test->same('QR : le code ne sert qu’une fois', 401, $appel('POST', '/api/mobile/v1/connexion/qr', ['code' => $code])->status());
+    $ancien = $qr->issue($userId);
+    $nouveau = $qr->issue($userId);
+    $test->same('QR : un nouveau code annule le précédent', 401, $appel('POST', '/api/mobile/v1/connexion/qr', ['code' => $ancien])->status());
+    $connection->execute('UPDATE `mobile_qr_logins` SET `expires_at` = NOW() - INTERVAL 1 SECOND WHERE `user_id` = :u', ['u' => $userId]);
+    $test->same('QR : code expiré refusé', 401, $appel('POST', '/api/mobile/v1/connexion/qr', ['code' => $nouveau])->status());
+    $test->same('QR : code forgé refusé', 401, $appel('POST', '/api/mobile/v1/connexion/qr', ['code' => 'veldra-qr:' . str_repeat('a', 43)])->status());
+    $test->same('QR : contenu étranger refusé', 401, $appel('POST', '/api/mobile/v1/connexion/qr/apercu', ['code' => 'https://exemple.test'])->status());
+    $connection->execute('DELETE FROM `mobile_sessions` WHERE `device_name` = :d', ['d' => 'Test QR']);
+
+    // Côté site : le QR code n'est délivré qu'après le code secret.
+    $sessionWeb = $container->make(\AtlasTorrent\Core\Session\SessionStore::class);
+    $sessionWeb->put('__user_id', $userId);
+    $page = $container->make(\AtlasTorrent\Controllers\AccessSettingsController::class);
+    $page->createMobileQr(Request::create('POST', '/parametres/acces/qr-mobile', [], ['secret_code' => '99999999']));
+    $test->same('site : mauvais code secret, pas de QR', 0, (int) $connection->scalar('SELECT COUNT(*) FROM `mobile_qr_logins` WHERE `user_id` = :u AND `used_at` IS NULL AND `expires_at` > NOW()', ['u' => $userId]));
+    $page->createMobileQr(Request::create('POST', '/parametres/acces/qr-mobile', [], ['secret_code' => '0123 4567']));
+    $test->same('site : bon code secret, un QR valable', 1, (int) $connection->scalar('SELECT COUNT(*) FROM `mobile_qr_logins` WHERE `user_id` = :u AND `used_at` IS NULL AND `expires_at` > NOW()', ['u' => $userId]));
+    $container->make(\AtlasTorrent\Core\View\View::class)->share('csrfToken', 'test');
+    $test->assert('site : la page affiche le QR code une fois', str_contains($page->index()->content(), '<svg'));
+    $sessionWeb->forget('__user_id');
+
     // --- Accès avec le jeton -------------------------------------------------
     $test->same('sans jeton : 401', 401, $appel('GET', '/api/mobile/v1/moi')->status());
     $test->same('jeton dans l’URL refusé', 401, $appel('GET', '/api/mobile/v1/moi', [], null, ['apikey' => $jeton])->status());
