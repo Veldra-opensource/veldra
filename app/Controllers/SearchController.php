@@ -26,9 +26,6 @@ use AtlasTorrent\Support\TorrentRequestFilters;
  */
 final class SearchController extends Controller
 {
-    /** Tris acceptés par la recherche avancée, le premier servant de défaut. */
-    private const SORTS = ['recent', 'seeders', 'size', 'name'];
-
     public function __construct(
         View $view,
         SessionStore $session,
@@ -70,8 +67,7 @@ final class SearchController extends Controller
             is_array($request->query('attr')) ? $request->query('attr') : [],
         );
 
-        $sort = (string) $request->string('tri', 'recent');
-        $sort = in_array($sort, self::SORTS, true) ? $sort : 'recent';
+        $sort = TorrentRequestFilters::sort((string) $request->string('tri'));
 
         $inputs = [
             'q' => trim((string) $request->string('q')),
@@ -108,6 +104,7 @@ final class SearchController extends Controller
             'sortOptions' => [
                 'recent' => 'Ajout récent',
                 'seeders' => 'Plus de seedeurs',
+                'leechers' => 'Plus de leechers',
                 'size' => 'Plus gros',
                 'name' => 'Nom',
             ],

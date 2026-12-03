@@ -60,8 +60,7 @@ final class TorrentController extends Controller
             is_array($request->query('attr')) ? $request->query('attr') : [],
         );
         $vue = $this->viewMode($request, (int) $this->auth->id());
-        $sort = (string) $request->string('tri', 'recent');
-        $sort = in_array($sort, ['recent', 'seeders', 'size', 'name'], true) ? $sort : 'recent';
+        $sort = TorrentRequestFilters::sort((string) $request->string('tri'));
         $tagsChoisis = array_values(array_filter(
             array_map('strval', is_array($request->query('tags')) ? $request->query('tags') : []),
             static fn (string $s): bool => $s !== '',

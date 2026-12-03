@@ -22,6 +22,17 @@ final class TorrentRequestFilters
      */
     public const PERIODS = ['24h' => 24, '7j' => 168];
 
+    /** Tris acceptés par le catalogue et la recherche, le premier servant de défaut. */
+    public const SORTS = ['recent', 'seeders', 'leechers', 'size', 'name'];
+
+    /**
+     * Tri demandé (`?tri=leechers`), ramené au tri par défaut s'il est inconnu.
+     */
+    public static function sort(string $valeur): string
+    {
+        return in_array($valeur, self::SORTS, true) ? $valeur : self::SORTS[0];
+    }
+
     /**
      * Filtres d'attributs portés par l'URL : `?attr[resolution][]=1080p`.
      *
