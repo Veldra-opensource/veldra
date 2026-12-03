@@ -62,6 +62,7 @@ anti-flood, 500 caractères, mentions.
 | POST | `/chat/messages/{id}/supprimer` | — |
 | POST | `/chat/messages/{id}/signaler` | `reason` |
 | POST | `/chat/membres/{id}/silence` | `hours` (modérateurs) |
+| POST | `/chat/membres/{id}/silence/lever` | — (modérateurs) |
 
 ## Accueil, catalogue, favoris
 
@@ -75,6 +76,10 @@ pour commenter, `torrent.download` pour le `.torrent`.
 | GET | `/torrents/{id}` | Fiche : description (`description_html`), attributs, fichiers, captures, commentaires (`page`) |
 | POST | `/torrents/{id}/favori` | Ajoute ou retire des favoris (`favorite` dit l'état final) |
 | POST | `/torrents/{id}/commentaires` | `content` |
+| POST | `/torrents/{id}/commentaires/{commentId}/reponse` | `content` |
+| POST | `/torrents/{id}/commentaires/{commentId}/vote` | — (bascule ; pas sur son propre commentaire) |
+| GET | `/torrents/{id}/nfo` | NFO du torrent |
+| GET | `/categories` | Catégories (slug, nom, profondeur, nombre de torrents) |
 | GET | `/torrents/{id}/fichier` | Le `.torrent` avec la clé du membre |
 | GET | `/captures/{fichier}` | Capture ou affiche (WebP), avec le jeton |
 | GET | `/favoris` | Favoris paginés |
@@ -95,8 +100,9 @@ Permission `message.send`. Même limite d'envoi que le site, compteur partagé.
 
 ## Forum
 
-Permissions `forum.view`, `forum.reply`, `forum.create_topic`. La modération
-reste sur le site.
+Permissions `forum.view`, `forum.reply`, `forum.create_topic`, `forum.delete`,
+`forum.moderate`, vérifiées à chaque appel. Un message n'est accepté que s'il
+appartient au sujet de l'URL.
 
 | Méthode | Route | Paramètres |
 |---|---|---|
@@ -106,6 +112,13 @@ reste sur le site.
 | GET | `/forum/sujets/{id}` | `page` (`0` = dernière page) |
 | POST | `/forum/sujets/{id}/repondre` | `content` |
 | POST | `/forum/sujets/{id}/messages/{postId}/aime` | — |
+| GET | `/forum/recherche` | `q`, `page` |
+| POST | `/forum/sujets/{id}/messages/{postId}/modifier` | `content` (auteur dans le délai, ou modérateur) |
+| POST | `/forum/sujets/{id}/messages/{postId}/supprimer` | — (`forum.delete`) |
+| POST | `/forum/sujets/{id}/messages/{postId}/solution` | — |
+| POST | `/forum/sujets/{id}/suivre` | — |
+| POST | `/forum/sujets/{id}/epingler`, `/verrouiller`, `/supprimer` | — (`forum.moderate`) |
+| POST | `/forum/sujets/{id}/deplacer` | `forum` (slug cible, `forum.moderate`) |
 
 ## Mini-jeux et bonus mobile
 

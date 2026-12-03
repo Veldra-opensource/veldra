@@ -80,6 +80,8 @@ final class MobilePresenter
                 'author' => (string) ($c['username'] ?? ''),
                 'content_html' => (string) ($c['content_rendered'] ?? ''),
                 'votes' => (int) ($c['vote_count'] ?? 0),
+                'voted' => isset($detail['commentVotes'][(string) $c['id']]),
+                'parent_id' => isset($c['parent_id']) ? (int) $c['parent_id'] : null,
                 'reply' => ($c['parent_id'] ?? null) !== null,
                 'created_at' => (string) ($c['created_at'] ?? ''),
             ]),
@@ -171,6 +173,7 @@ final class MobilePresenter
     {
         return $this->page($listing, static fn (array $t): array => [
             'id' => (int) $t['id'],
+            'forum' => isset($t['forum_name']) ? (string) $t['forum_name'] : null,
             'title' => (string) $t['title'],
             'pinned' => (bool) ($t['is_pinned'] ?? false),
             'locked' => (bool) ($t['is_locked'] ?? false),
@@ -191,11 +194,16 @@ final class MobilePresenter
     {
         $mine = array_map('intval', array_keys(array_filter((array) ($thread['my_reactions'] ?? []))));
 
+        $solution = isset($topic['solution_post_id']) ? (int) $topic['solution_post_id'] : null;
+
         return [
             'id' => (int) $topic['id'],
             'title' => (string) $topic['title'],
             'locked' => (bool) ($topic['is_locked'] ?? false),
             'pinned' => (bool) ($topic['is_pinned'] ?? false),
+            'subscribed' => (bool) ($thread['subscribed'] ?? false),
+            'can_moderate' => (bool) ($thread['can_moderate'] ?? false),
+            'solution_post_id' => $solution,
         ] + $this->page($thread, static fn (array $p): array => [
             'id' => (int) $p['id'],
             'author' => (string) ($p['author_name'] ?? ''),
@@ -203,8 +211,13 @@ final class MobilePresenter
             'author_role_color' => (string) ($p['author_role_color'] ?? ''),
             'author_level' => (int) ($p['author_level'] ?? 0),
             'content_html' => (string) ($p['content_rendered'] ?? ''),
+            'content' => ($p['can_edit'] ?? false) ? (string) ($p['content'] ?? '') : null,
             'likes' => (int) ($p['like_count'] ?? 0),
             'liked' => in_array((int) $p['id'], $mine, true),
+            'first' => (bool) ($p['is_first'] ?? false),
+            'solution' => (int) $p['id'] === $solution,
+            'can_edit' => (bool) ($p['can_edit'] ?? false),
+            'can_delete' => (bool) ($p['can_delete'] ?? false),
             'edited' => (bool) ($p['is_edited'] ?? false),
             'created_at' => (string) ($p['created_at'] ?? ''),
         ]);

@@ -77,9 +77,17 @@ $router->group(
             ->setName('api.mobile.chat.report');
         $router->post('/chat/membres/{userId:\d+}/silence', [MobileChatController::class, 'mute'])
             ->setName('api.mobile.chat.mute');
+        $router->post('/chat/membres/{userId:\d+}/silence/lever', [MobileChatController::class, 'unmute'])
+            ->setName('api.mobile.chat.unmute');
 
         $router->get('/accueil', [MobileCatalogController::class, 'home'])->setName('api.mobile.home');
         $router->get('/torrents', [MobileCatalogController::class, 'torrents'])->setName('api.mobile.torrents');
+        $router->get('/categories', [MobileCatalogController::class, 'categories'])->setName('api.mobile.categories');
+        $router->get('/torrents/{id:\d+}/nfo', [MobileCatalogController::class, 'nfo'])->setName('api.mobile.torrent.nfo');
+        $router->post('/torrents/{id:\d+}/commentaires/{commentId:\d+}/reponse', [MobileCatalogController::class, 'replyComment'])
+            ->setName('api.mobile.torrent.comment.reply');
+        $router->post('/torrents/{id:\d+}/commentaires/{commentId:\d+}/vote', [MobileCatalogController::class, 'voteComment'])
+            ->setName('api.mobile.torrent.comment.vote');
         $router->get('/torrents/{id:\d+}', [MobileCatalogController::class, 'torrent'])->setName('api.mobile.torrent');
         $router->post('/torrents/{id:\d+}/favori', [MobileCatalogController::class, 'favorite'])
             ->setName('api.mobile.torrent.favorite');
@@ -97,6 +105,19 @@ $router->group(
             ->setName('api.mobile.messages.reply');
 
         $router->get('/forum', [MobileForumController::class, 'index'])->setName('api.mobile.forum');
+        $router->get('/forum/recherche', [MobileForumController::class, 'search'])->setName('api.mobile.forum.search');
+        $router->post('/forum/sujets/{id:\d+}/messages/{postId:\d+}/modifier', [MobileForumController::class, 'update'])
+            ->setName('api.mobile.forum.post.update');
+        $router->post('/forum/sujets/{id:\d+}/messages/{postId:\d+}/supprimer', [MobileForumController::class, 'destroy'])
+            ->setName('api.mobile.forum.post.destroy');
+        $router->post('/forum/sujets/{id:\d+}/messages/{postId:\d+}/solution', [MobileForumController::class, 'solution'])
+            ->setName('api.mobile.forum.solution');
+        $router->post('/forum/sujets/{id:\d+}/suivre', [MobileForumController::class, 'subscribe'])->setName('api.mobile.forum.subscribe');
+        $router->post('/forum/sujets/{id:\d+}/epingler', [MobileForumController::class, 'pin'])->setName('api.mobile.forum.pin');
+        $router->post('/forum/sujets/{id:\d+}/verrouiller', [MobileForumController::class, 'lock'])->setName('api.mobile.forum.lock');
+        $router->post('/forum/sujets/{id:\d+}/deplacer', [MobileForumController::class, 'move'])->setName('api.mobile.forum.move');
+        $router->post('/forum/sujets/{id:\d+}/supprimer', [MobileForumController::class, 'deleteTopic'])
+            ->setName('api.mobile.forum.topic.delete');
         $router->get('/forum/sujets/{id:\d+}', [MobileForumController::class, 'topic'])->setName('api.mobile.forum.topic');
         $router->post('/forum/sujets/{id:\d+}/repondre', [MobileForumController::class, 'reply'])
             ->setName('api.mobile.forum.reply');
