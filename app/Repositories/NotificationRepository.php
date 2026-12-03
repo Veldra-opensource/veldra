@@ -43,6 +43,26 @@ final class NotificationRepository extends Repository
     }
 
     /**
+     * Dernière notification d'un type donné : lue ou non, et son âge.
+     *
+     * L'âge est calculé par la base pour ne pas dépendre du fuseau de PHP.
+     *
+     * @return array{is_read: bool, minutes_ago: int}|null
+     */
+    public function latestOfType(int $userId, string $type): ?array
+    {
+        $row = $this->connection->selectOne(
+            'SELECT `is_read`, TIMESTAMPDIFF(MINUTE, `created_at`, NOW()) AS `minutes_ago`
+             FROM `notifications`
+             WHERE `user_id` = :user_id AND `type` = :type
+             ORDER BY `id` DESC LIMIT 1',
+            ['user_id' => $userId, 'type' => $type],
+        );
+
+        return $row === null ? null : ['is_read' => (int) $row['is_read'] === 1, 'minutes_ago' => (int) $row['minutes_ago']];
+    }
+
+    /**
      * Crée la notification, ou renforce celle qui existe déjà.
      *
      * Une entrée non lue portant sur le même objet est réutilisée : son

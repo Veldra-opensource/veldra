@@ -1,0 +1,76 @@
+/**
+ * Invitation à installer l'application Android (app-invite.js).
+ *
+ * Pensée pour un écran de téléphone : boutons pleine largeur, posée en bas
+ * de l'écran, à portée du pouce.
+ */
+
+.app-invite {
+    width: min(26rem, calc(100vw - 2 * var(--space-4)));
+    max-height: calc(100dvh - 2 * var(--space-4));
+    margin: auto auto var(--space-4);
+    padding: var(--space-6) var(--space-5) var(--space-5);
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface-raised);
+    color: var(--color-text);
+    text-align: center;
+}
+
+.app-invite::backdrop {
+    background-color: color-mix(in srgb, var(--color-background) 78%, transparent);
+    backdrop-filter: blur(3px);
+}
+
+.app-invite__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    margin-bottom: var(--space-3);
+    border-radius: var(--radius-full);
+    background-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
+    color: var(--color-primary);
+}
+
+.app-invite__glyph {
+    width: 1.5rem;
+    height: 1.5rem;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.app-invite__title {
+    margin: 0 0 var(--space-3);
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.app-invite__text p {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+}
+
+.app-invite__actions {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+}
+
+.app-invite__note {
+    margin: var(--space-4) 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
+
+/* Les préférences « réduire les animations » sont appliquées par base.css. */
+.app-invite[open] {
+    animation: fade-rise var(--duration-base) ease-out;
+}

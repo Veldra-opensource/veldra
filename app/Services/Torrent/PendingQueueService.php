@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AtlasTorrent\Services\Torrent;
 
 use AtlasTorrent\Repositories\TorrentPublishRepository;
+use AtlasTorrent\Repositories\TorrentSeedReminderRepository;
 
 /**
  * File de validation, triée par preuve de seed.
@@ -30,11 +31,15 @@ final class PendingQueueService
     public function __construct(
         private readonly TorrentPublishRepository $publications,
         private readonly SeedVerificationService $seedCheck,
+        private readonly TorrentSeedReminderRepository $reminders,
     ) {
     }
 
     /**
-     * @return array{items: array<int, array<string, mixed>>, seeds: array<int, string>, total: int, pages: int, page: int}
+     * `reminders` donne, par publication, la date de la dernière relance
+     * automatique envoyée à son auteur (voir SeedReminderService).
+     *
+     * @return array{items: array<int, array<string, mixed>>, seeds: array<int, string>, reminders: array<int, string>, total: int, pages: int, page: int}
      */
     public function page(int $page, int $perPage): array
     {
@@ -61,9 +66,12 @@ final class PendingQueueService
             $seeds[(int) $item['id']] ??= $this->seedCheck->status((int) $item['id'], (int) $item['uploader_id']);
         }
 
+        $itemIds = array_map(static fn (array $i): int => (int) $i['id'], $items);
+
         return [
             'items' => $items,
-            'seeds' => array_intersect_key($seeds, array_flip(array_map(static fn (array $i): int => (int) $i['id'], $items))),
+            'seeds' => array_intersect_key($seeds, array_flip($itemIds)),
+            'reminders' => $this->reminders->lastSent($itemIds),
             'total' => $total,
             'pages' => $pages,
             'page' => $page,

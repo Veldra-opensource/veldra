@@ -41,6 +41,9 @@ final class NotificationService
         'torrent.comment' => ['label' => 'commentaire reçu', 'group' => 'torrents', 'preference' => 'notify.torrent_comment'],
         'torrent.swarm_dead' => ['label' => 'essaim éteint', 'group' => 'torrents', 'preference' => 'notify.swarm_dead'],
         'torrent.hit_and_run' => ['label' => 'Hit & Run', 'group' => 'torrents', 'preference' => 'notify.hit_and_run'],
+        // Rappel avant refus automatique : le couper ferait perdre la
+        // publication sans prévenir. L'anti-spam est dans SeedReminderService.
+        'torrent.unseeded' => ['label' => 'publication sans seed', 'group' => 'torrents', 'preference' => null],
 
         // --- Messagerie ---
         'message' => ['label' => 'message privé', 'group' => 'messages', 'preference' => 'notify.message'],

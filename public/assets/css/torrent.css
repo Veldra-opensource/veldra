@@ -1022,6 +1022,12 @@ a.team-tag:hover {
     gap: var(--space-3);
 }
 
+.queue__reminder {
+    align-self: center;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
 .queue__title {
     font-size: 1rem;
     font-weight: 650;

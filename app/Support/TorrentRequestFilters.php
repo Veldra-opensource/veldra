@@ -15,6 +15,14 @@ final class TorrentRequestFilters
     private const OCTETS_PAR_GO = 1073741824;
 
     /**
+     * Périodes de mise en ligne proposées par le catalogue, en heures.
+     *
+     * Une liste fermée plutôt qu'une durée libre : l'URL reste lisible et
+     * partageable, et rien d'autre que ces valeurs n'atteint la requête.
+     */
+    public const PERIODS = ['24h' => 24, '7j' => 168];
+
+    /**
      * Filtres d'attributs portés par l'URL : `?attr[resolution][]=1080p`.
      *
      * Seule la forme est vérifiée ici ; l'existence des slugs est tranchée par
@@ -43,6 +51,15 @@ final class TorrentRequestFilters
         }
 
         return array_slice($filtres, 0, 15, true);
+    }
+
+    /**
+     * Période de mise en ligne demandée (`?periode=24h`), ou null si absente
+     * ou inconnue.
+     */
+    public static function period(string $valeur): ?string
+    {
+        return array_key_exists($valeur, self::PERIODS) ? $valeur : null;
     }
 
     /**

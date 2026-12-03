@@ -178,7 +178,7 @@ final class ForumController extends Controller
         if ($request->expectsJson()) {
             return $this->json([
                 'active' => $active,
-                'count' => $this->forum->postLikeCount((int) $post['id']),
+                'counts' => $this->forum->postReactionCounts((int) $post['id']),
             ]);
         }
 
