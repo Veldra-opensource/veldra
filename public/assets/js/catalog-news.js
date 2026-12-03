@@ -93,6 +93,8 @@ export function initCatalogNews() {
         counter.removeAttribute('hidden');
     }
 
+    initMarkSeen(list, fresh, counter);
+
     // La ligne de reprise n'a de sens que dans l'ordre chronologique de la
     // première page : ailleurs, nouveaux et anciens sont mêlés.
     if (!list.hasAttribute('data-last-visit-mark') || fresh.length === 0) {
@@ -110,4 +112,31 @@ export function initCatalogNews() {
     divider.setAttribute('role', 'separator');
     divider.textContent = `Déjà en ligne lors de votre dernière visite (${formatVisit(reference)})`;
     firstSeen.before(divider);
+}
+
+/**
+ * « Tout marquer comme vu » : la visite en cours devient la référence, les
+ * repères disparaissent et ne reviennent pas au rechargement.
+ */
+function initMarkSeen(list, fresh, counter) {
+    const button = document.querySelector('[data-mark-seen]');
+
+    if (button === null || fresh.length === 0) {
+        return;
+    }
+
+    button.removeAttribute('hidden');
+    button.addEventListener('click', () => {
+        const now = Math.floor(Date.now() / 1000);
+        writeState({ ref: now, seen: now });
+
+        for (const card of fresh) {
+            card.classList.remove('torrent--new');
+            card.querySelector('[data-new-badge]')?.setAttribute('hidden', '');
+        }
+
+        list.querySelector('.catalog-divider')?.remove();
+        counter?.setAttribute('hidden', '');
+        button.setAttribute('hidden', '');
+    }, { once: true });
 }

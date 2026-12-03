@@ -289,9 +289,10 @@ $presentations = [
 <div class="catalog-bar">
     <p class="catalog-bar__count">
         <?= e($browse['total'] ?? 0) ?> torrent<?= (int) ($browse['total'] ?? 0) > 1 ? 's' : '' ?>
-        <?php // Rempli par torrents.js : la dernière visite n'est connue que du
+        <?php // Rempli par catalog-news.js : la dernière visite n'est connue que du
               // navigateur, le serveur n'en garde aucune trace (Zero Log). ?>
         <span class="catalog-bar__new" data-new-count hidden></span>
+        <button class="catalog-bar__seen" type="button" data-mark-seen hidden>Tout marquer comme vu</button>
     </p>
 
     <nav class="viewswitch" aria-label="Présentation">

@@ -17,7 +17,8 @@
 }
 
 .torrent__new[hidden],
-.catalog-bar__new[hidden] {
+.catalog-bar__new[hidden],
+.catalog-bar__seen[hidden] {
     display: none;
 }
 
@@ -28,6 +29,23 @@
 .catalog-bar__new {
     color: var(--color-success);
     font-weight: 600;
+}
+
+.catalog-bar__seen {
+    margin-left: var(--space-2);
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    cursor: pointer;
+}
+
+.catalog-bar__seen:hover,
+.catalog-bar__seen:focus-visible {
+    border-color: var(--color-success);
+    color: var(--color-success);
 }
 
 .torrent__date {
