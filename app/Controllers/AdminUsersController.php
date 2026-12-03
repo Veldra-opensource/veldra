@@ -49,24 +49,6 @@ final class AdminUsersController extends Controller
         ]);
     }
 
-    /**
-     * Recherche rapide depuis la barre supérieure.
-     *
-     * Mène directement au dossier si le pseudo est exact, sinon à la liste
-     * filtrée : le formulaire ne doit jamais paraître sans effet.
-     */
-    public function quickSearch(Request $request): Response
-    {
-        $pseudo = trim($request->string('q'));
-        $userId = $this->admin->quickSearch($pseudo);
-
-        if ($userId !== null) {
-            return $this->redirect('/administration/utilisateurs/' . $userId);
-        }
-
-        return $this->redirect('/administration/utilisateurs?q=' . rawurlencode($pseudo));
-    }
-
     public function show(Request $request): Response
     {
         $data = $this->admin->dossier((int) $request->route('id'));

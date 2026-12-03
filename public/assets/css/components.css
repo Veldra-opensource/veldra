@@ -1201,19 +1201,6 @@
     margin-bottom: var(--space-6);
 }
 
-/* Recherche rapide du staff : fixe, à côté de la recherche globale, et
-   volontairement étroite — ce n'est qu'un raccourci vers le dossier. */
-.search--staff {
-    flex: 0 0 14rem;
-    max-width: 14rem;
-}
-
-@media (max-width: 56rem) {
-    .search--staff {
-        display: none;
-    }
-}
-
 .results {
     display: flex;
     flex-direction: column;

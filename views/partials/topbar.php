@@ -56,25 +56,6 @@ $placeholder = 'Rechercher ' . implode(', ', $portees) . '…';
             <kbd class="search__shortcut">Ctrl K</kbd>
         </form>
 
-        <?php // Recherche rapide du staff : le champ de suggestion est réutilisé,
-              // mais la soumission part vers le dossier utilisateur. Sans
-              // JavaScript, le serveur résout le pseudo tout seul. ?>
-        <?php if ($can('admin.access')) : ?>
-            <form class="search search--staff" method="get" action="/administration/utilisateurs/recherche" role="search">
-                <?= $view->include('components.icon', ['name' => 'user', 'class' => 'search__icon']) ?>
-                <label class="sr-only" for="recherche-staff">Ouvrir le dossier d'un membre</label>
-                <input
-                    class="search__input"
-                    id="recherche-staff"
-                    type="search"
-                    name="q"
-                    placeholder="Dossier membre…"
-                    autocomplete="off"
-                    data-username-suggest
-                >
-            </form>
-        <?php endif; ?>
-
         <?php // Masqué à qui ne peut pas publier : une porte fermée à clé vaut
               // mieux qu'une porte peinte sur un mur. Le droit réel reste vérifié
               // côté serveur. ?>
