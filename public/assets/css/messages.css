@@ -600,3 +600,29 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* --- Réponse dans le fil ------------------------------------------------------ */
+
+/* En haut du fil (ordre à rebours) : l'espace est dessous, pas dessus. */
+.pm-reply {
+    margin-top: 0;
+    margin-bottom: var(--space-5);
+}
+
+/* Glissée sous un message : elle fait partie du fil, sans cadre en double. */
+.pm-reply--inline {
+    margin: 0;
+    border: 0;
+    border-top: 1px dashed var(--color-border);
+    border-radius: 0;
+    background-color: var(--color-surface-raised);
+}
+
+.pm-reply--inline + .pm {
+    border-top: 1px solid var(--color-border);
+}
+
+/* `.button` impose son display : sans ceci, l'attribut hidden serait ignoré. */
+.pm-reply [data-reply-reset][hidden] {
+    display: none;
+}
