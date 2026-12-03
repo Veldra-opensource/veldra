@@ -140,12 +140,12 @@ final class ForumBrowser
             $items[$index]['can_delete'] = $hasDelete;
         }
 
+        $postIds = array_map(static fn (array $post): int => (int) $post['id'], $items);
+
         return [
             'items' => $items,
-            'my_reactions' => $this->reactions->mineForPosts(
-                array_map(static fn (array $post): int => (int) $post['id'], $items),
-                $userId,
-            ),
+            'my_reactions' => $this->reactions->mineForPosts($postIds, $userId),
+            'reaction_counts' => $this->reactions->countsForPosts($postIds),
             'subscribed' => $this->subscriptions->isSubscribed($topicId, $userId),
             'first_unread_id' => $firstUnreadId,
             'can_moderate' => $this->permissions->has($userId, 'forum.moderate'),
@@ -223,12 +223,22 @@ final class ForumBrowser
         return $this->posts->findById($id);
     }
 
-    /** Compteur de réactions d'un message, pour la réponse JSON. */
+    /** Total des réactions d'un message, tous types confondus. */
     public function postLikeCount(int $postId): int
     {
         $post = $this->posts->findById($postId);
 
         return $post !== null ? (int) $post['like_count'] : 0;
+    }
+
+    /**
+     * Nombre de réactions de chaque type sur un message.
+     *
+     * @return array<string, int> réaction => nombre
+     */
+    public function postReactionCounts(int $postId): array
+    {
+        return $this->reactions->countsForPosts([$postId])[(string) $postId] ?? [];
     }
 
     /**

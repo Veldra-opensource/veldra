@@ -311,6 +311,35 @@ return static function (TestRunner $test): void {
         $test->assert('réaction retirée', !$engagement->toggleReaction($authorId, $reactionPost, 'like'));
         $test->same('réputation redescendue', $reputationBefore, (int) $users->findByUsername($bName)?->reputation);
 
+        // Les trois réactions sont indépendantes : « J'aime » ne compte ni
+        // dans « Utile » ni dans « Merci ».
+        $reactionPostId = (int) $reactionPost['id'];
+
+        $engagement->toggleReaction($authorId, $reactionPost, 'like');
+        $test->same('« J’aime » seul compté', ['like' => 1], $browser->postReactionCounts($reactionPostId));
+
+        $engagement->toggleReaction($authorId, $reactionPost, 'thanks');
+        $counts = $browser->postReactionCounts($reactionPostId);
+        $test->same('« Merci » compté à part', 1, $counts['thanks'] ?? 0);
+        $test->same('« Utile » reste à zéro', 0, $counts['helpful'] ?? 0);
+        $test->same('total tous types confondus', 2, $browser->postLikeCount($reactionPostId));
+
+        $mine = $reactions->mineForPosts([$reactionPostId], $authorId)[(string) $reactionPostId] ?? [];
+        sort($mine);
+        $test->same('les deux réactions sont mémorisées', ['like', 'thanks'], $mine);
+
+        $engagement->toggleReaction($authorId, $reactionPost, 'thanks');
+        $test->same('retirer « Merci » laisse « J’aime »', ['like' => 1], $browser->postReactionCounts($reactionPostId));
+        $test->same(
+            'retirer « Merci » ne reprend pas le point du « J’aime »',
+            $reputationBefore + 1,
+            (int) $users->findByUsername($bName)?->reputation,
+        );
+
+        $engagement->toggleReaction($authorId, $reactionPost, 'like');
+        $test->same('plus aucune réaction', [], $browser->postReactionCounts($reactionPostId));
+        $test->same('réputation revenue au départ', $reputationBefore, (int) $users->findByUsername($bName)?->reputation);
+
         $test->throws(
             'se récompenser soi-même est refusé',
             ForbiddenException::class,

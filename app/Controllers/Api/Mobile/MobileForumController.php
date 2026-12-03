@@ -121,7 +121,7 @@ final class MobileForumController
 
         return new JsonResponse([
             'liked' => $this->engagement->toggleReaction($userId, $post, 'like'),
-            'likes' => $this->forum->postLikeCount((int) $post['id']),
+            'likes' => $this->forum->postReactionCounts((int) $post['id'])['like'] ?? 0,
         ]);
     }
 }

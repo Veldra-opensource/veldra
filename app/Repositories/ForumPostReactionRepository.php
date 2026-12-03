@@ -9,9 +9,10 @@ use AtlasTorrent\Core\Database\Repository;
 /**
  * Réactions aux messages.
  *
- * Chaque réaction positive apporte un point de réputation à l'auteur du
- * message. Le compteur `like_count` du message et la réputation de l'auteur
- * sont ajustés dans la même transaction que l'insertion / la suppression
+ * Trois types indépendants (like, helpful, thanks). Le compteur
+ * `like_count` du message est le total, tous types confondus ; le détail par
+ * type est compté à la demande (countsForPosts). Compteur et réputation sont
+ * ajustés dans la même transaction que l'insertion / la suppression
  * (ForumEngagementService).
  */
 final class ForumPostReactionRepository extends Repository
@@ -45,11 +46,24 @@ final class ForumPostReactionRepository extends Repository
         );
     }
 
+    /** L'utilisateur a-t-il encore une réaction, quelle qu'elle soit, sur ce message ? */
+    public function hasAny(int $postId, int $userId): bool
+    {
+        return (int) $this->connection->scalar(
+            'SELECT COUNT(*) FROM `forum_post_reactions`
+             WHERE `post_id` = :post_id AND `user_id` = :user_id',
+            ['post_id' => $postId, 'user_id' => $userId],
+        ) > 0;
+    }
+
     /**
      * Réactions de l'utilisateur courant sur une liste de messages.
      *
+     * Les types sont indépendants : un même message peut porter à la fois
+     * « J'aime », « Utile » et « Merci » du même membre.
+     *
      * @param array<int, int> $postIds
-     * @return array<string, string> post_id => réaction
+     * @return array<string, list<string>> post_id => réactions posées
      */
     public function mineForPosts(array $postIds, int $userId): array
     {
@@ -57,25 +71,75 @@ final class ForumPostReactionRepository extends Repository
             return [];
         }
 
+        [$placeholders, $params] = $this->inClause($postIds);
+
         $rows = $this->connection->select(
             'SELECT `post_id`, `reaction` FROM `forum_post_reactions`
-             WHERE `user_id` = :user_id AND `post_id` IN (' . implode(', ', array_map(
-                static fn (int $i): string => ':post_' . $i,
-                array_keys($postIds),
-            )) . ')',
-            ['user_id' => $userId] + array_combine(
-                array_map(static fn (int $i): string => 'post_' . $i, array_keys($postIds)),
-                array_map('strval', $postIds),
-            ),
+             WHERE `user_id` = :user_id AND `post_id` IN (' . $placeholders . ')',
+            ['user_id' => $userId] + $params,
         );
 
         $mine = [];
 
         foreach ($rows as $row) {
-            $mine[(string) $row['post_id']] = (string) $row['reaction'];
+            $mine[(string) $row['post_id']][] = (string) $row['reaction'];
         }
 
         return $mine;
+    }
+
+    /**
+     * Nombre de réactions de chaque type sur une liste de messages.
+     *
+     * Compté sur les réactions elles-mêmes plutôt que stocké : un compteur par
+     * type ne pourrait pas dériver de la réalité.
+     *
+     * @param array<int, int> $postIds
+     * @return array<string, array<string, int>> post_id => (réaction => nombre)
+     */
+    public function countsForPosts(array $postIds): array
+    {
+        if ($postIds === []) {
+            return [];
+        }
+
+        [$placeholders, $params] = $this->inClause($postIds);
+
+        $rows = $this->connection->select(
+            'SELECT `post_id`, `reaction`, COUNT(*) AS `total` FROM `forum_post_reactions`
+             WHERE `post_id` IN (' . $placeholders . ')
+             GROUP BY `post_id`, `reaction`',
+            $params,
+        );
+
+        $counts = [];
+
+        foreach ($rows as $row) {
+            $counts[(string) $row['post_id']][(string) $row['reaction']] = (int) $row['total'];
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Marqueurs nommés d'une clause IN : seuls les noms des marqueurs sont
+     * assemblés, les valeurs restent liées.
+     *
+     * @param array<int, int> $postIds
+     * @return array{0: string, 1: array<string, string>}
+     */
+    private function inClause(array $postIds): array
+    {
+        $params = [];
+
+        foreach (array_values($postIds) as $i => $postId) {
+            $params['post_' . $i] = (string) $postId;
+        }
+
+        return [
+            implode(', ', array_map(static fn (string $name): string => ':' . $name, array_keys($params))),
+            $params,
+        ];
     }
 
     public function adjustLikeCount(int $postId, int $delta): void
