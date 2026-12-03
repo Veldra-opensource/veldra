@@ -17,6 +17,7 @@ return static function (TestRunner $test): void {
     $test->same('gras sur plusieurs lignes', "**a**\n**b**", BbCode::toMarkdown("[b]a\nb[/b]"));
     $test->same('couleur et taille retirées', 'Texte', BbCode::toMarkdown('[size=3][color=#888888]Texte[/color][/size]'));
     $test->same('grand titre', '# **Titre**', BbCode::toMarkdown('[size=6][b][color=#fff]Titre[/color][/b][/size]'));
+    $test->same('grand titre avec fins de ligne Windows', "# **Titre**\nTexte\n", BbCode::toMarkdown("[size=6][b]Titre[/b][/size]\r\nTexte\r\n"));
     $test->same('sous-titre', '## Synopsis', BbCode::toMarkdown('[size=5]Synopsis[/size]'));
     $test->same('image', '![](https://zupimages.net/up/26/49/64zu.png)', BbCode::toMarkdown('[img]https://zupimages.net/up/26/49/64zu.png[/img]'));
     $test->same('image avec largeur', '![](https://zupimages.net/up/26/49/a.png =640)', BbCode::toMarkdown('[img=640]https://zupimages.net/up/26/49/a.png[/img]'));

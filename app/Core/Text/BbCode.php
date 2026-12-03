@@ -38,6 +38,10 @@ final class BbCode
             return $text;
         }
 
+        // Les présentations rédigées sous Windows arrivent en \r\n : sans
+        // normalisation, les motifs ancrés en fin de ligne (titres) échouent.
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+
         $parts = preg_split('/^(```[^\n]*\n.*?^```[ \t]*$)/msu', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
 
         foreach ($parts as $i => $part) {
