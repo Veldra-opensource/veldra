@@ -11,6 +11,7 @@ use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Core\Session\SessionStore;
 use AtlasTorrent\Core\View\View;
 use AtlasTorrent\Services\AuthService;
+use AtlasTorrent\Services\NotificationService;
 use AtlasTorrent\Services\Staff\ModerationLogService;
 use AtlasTorrent\Services\Torrent\PendingQueueService;
 use AtlasTorrent\Services\Torrent\SwarmRefreshService;
@@ -37,6 +38,7 @@ final class TorrentQueueController extends Controller
         private readonly ModerationLogService $log,
         private readonly PendingQueueService $queue,
         private readonly SwarmRefreshService $swarm,
+        private readonly NotificationService $notifications,
     ) {
         parent::__construct($view, $session);
     }
@@ -46,6 +48,10 @@ final class TorrentQueueController extends Controller
         // Les publications dont l'auteur seede passent en tête : ce sont les
         // seules que le staff peut mettre en ligne tout de suite.
         $file = $this->queue->page(max(1, (int) $request->query('page', 1)), self::PER_PAGE);
+
+        // La file est ouverte : toutes les alertes « torrent à valider »,
+        // qui menaient ici, sont vues.
+        $this->notifications->markQueueSeen((int) $this->auth->id(), 'torrent.submitted');
 
         return $this->render('moderation.torrents', [
             'title' => 'Torrents en attente',

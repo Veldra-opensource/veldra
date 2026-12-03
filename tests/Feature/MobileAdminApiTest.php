@@ -97,7 +97,29 @@ return static function (TestRunner $test): void {
 
     $test->same('admin : restriction appliquée', 200, $appel('POST', '/api/mobile/v1/admin/membres/' . $membreId . '/restriction', ['level' => 1, 'reason' => 'test'], $jeton)->status());
     $test->same('restriction en base', 1, (int) $connection->scalar('SELECT `restriction_level` FROM `users` WHERE `id` = :id', ['id' => $membreId]));
+    // Ouvrir la file vaut lecture de toutes les alertes « torrent à valider »,
+    // et d'elles seules ; ouvrir une conversation ne lit que la sienne.
+    $avis = $container->make(\AtlasTorrent\Services\NotificationService::class);
+    foreach ([901, 902, 903] as $faux) {
+        $avis->notify($adminId, 'torrent.submitted', 'Nouveau torrent à valider', '/moderation/torrents', null, 'torrent', $faux);
+    }
+    $avis->notify($adminId, 'message', 'Nouveau message de A', '/messages/801', null, 'conversation', 801);
+    $avis->notify($adminId, 'message', 'Nouveau message de B', '/messages/802', null, 'conversation', 802);
+    $nonLues = static fn (string $type): int => (int) $connection->scalar(
+        'SELECT COUNT(*) FROM `notifications` WHERE `user_id` = :u AND `type` = :t AND `is_read` = 0',
+        ['u' => $adminId, 't' => $type],
+    );
+    $test->same('alertes : 3 torrents à valider non lus', 3, $nonLues('torrent.submitted'));
     $test->same('admin : file des torrents', 200, $appel('GET', '/api/mobile/v1/admin/torrents', [], $jeton)->status());
+    $test->same('alertes : la file ouverte les marque toutes lues', 0, $nonLues('torrent.submitted'));
+    $test->same('alertes : les messages ne bougent pas', 2, $nonLues('message'));
+    $avis->markSeen($adminId, 'conversation', 801);
+    $test->same('alertes : ouvrir une conversation ne lit que la sienne', 1, $nonLues('message'));
+    $test->same('alertes : la bonne conversation reste à lire', '/messages/802', (string) $connection->scalar(
+        "SELECT `url` FROM `notifications` WHERE `user_id` = :u AND `type` = 'message' AND `is_read` = 0",
+        ['u' => $adminId],
+    ));
+    $connection->execute('DELETE FROM `notifications` WHERE `user_id` = :u', ['u' => $adminId]);
     // Fiche d'un torrent en attente : tout ce que l'auteur a fourni.
     $enAttente = (int) $connection->scalar("SELECT `id` FROM `torrents` WHERE `status` = 'active' ORDER BY `id` LIMIT 1");
 

@@ -238,6 +238,48 @@ final class NotificationRepository extends Repository
         );
     }
 
+    /**
+     * Marque lues les notifications d'un membre au sujet d'un objet consulté
+     * (une conversation, un sujet, un torrent).
+     *
+     * @param list<string> $subjectTypes
+     */
+    public function markReadAbout(int $userId, array $subjectTypes, int $subjectId): int
+    {
+        if ($subjectTypes === []) {
+            return 0;
+        }
+
+        $params = ['user_id' => $userId, 'subject_id' => $subjectId];
+        $marques = [];
+
+        foreach (array_values($subjectTypes) as $i => $type) {
+            $params['t' . $i] = $type;
+            $marques[] = ':t' . $i;
+        }
+
+        return $this->connection->execute(
+            'UPDATE `notifications` SET `is_read` = 1
+             WHERE `user_id` = :user_id AND `is_read` = 0
+               AND `subject_id` = :subject_id
+               AND `subject_type` IN (' . implode(', ', $marques) . ')',
+            $params,
+        );
+    }
+
+    /**
+     * Marque lues toutes les notifications d'un type (la file qu'elles
+     * annoncent vient d'être ouverte).
+     */
+    public function markTypeRead(int $userId, string $type): int
+    {
+        return $this->connection->execute(
+            'UPDATE `notifications` SET `is_read` = 1
+             WHERE `user_id` = :user_id AND `is_read` = 0 AND `type` = :type',
+            ['user_id' => $userId, 'type' => $type],
+        );
+    }
+
     public function markAllRead(int $userId): void
     {
         $this->connection->execute(

@@ -174,6 +174,37 @@ final class NotificationService
         return $this->notifications->unreadSince($userId, $since, $limit);
     }
 
+    /**
+     * Ce qu'on vient de consulter n'a plus à être signalé : ouvrir une
+     * conversation, un sujet ou un torrent marque lues ses notifications, et
+     * elles seules. Le statut est en base : site et application le partagent.
+     */
+    public function markSeen(int $userId, string $subjectType, int $subjectId): void
+    {
+        if ($userId <= 0 || $subjectId <= 0) {
+            return;
+        }
+
+        $types = match ($subjectType) {
+            'topic' => ['topic', 'forum_topic'],
+            default => [$subjectType],
+        };
+
+        $this->notifications->markReadAbout($userId, $types, $subjectId);
+    }
+
+    /**
+     * Ouvrir une file (torrents à valider, signalements) vaut lecture de
+     * toutes les notifications qui l'annonçaient : elles mènent toutes au
+     * même endroit.
+     */
+    public function markQueueSeen(int $userId, string $type): void
+    {
+        if ($userId > 0 && isset(self::TYPES[$type])) {
+            $this->notifications->markTypeRead($userId, $type);
+        }
+    }
+
     public function markAllRead(int $userId): void
     {
         $this->notifications->markAllRead($userId);

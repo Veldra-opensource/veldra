@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 namespace AtlasTorrent\Controllers\Torrent;
 
-use AtlasTorrent\Services\DownloadGuard;
 use AtlasTorrent\Core\Controller;
 use AtlasTorrent\Core\Exceptions\ForbiddenException;
 use AtlasTorrent\Core\Exceptions\NotFoundException;
-use AtlasTorrent\Core\Http\Request;
 use AtlasTorrent\Core\Http\JsonResponse;
+use AtlasTorrent\Core\Http\Request;
 use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Core\Session\SessionStore;
 use AtlasTorrent\Core\View\View;
+use AtlasTorrent\Repositories\TorrentTagRepository;
 use AtlasTorrent\Services\AuthService;
+use AtlasTorrent\Services\DownloadGuard;
+use AtlasTorrent\Services\NotificationService;
 use AtlasTorrent\Services\PreferenceService;
 use AtlasTorrent\Services\Torrent\TorrentActionService;
-use AtlasTorrent\Repositories\TorrentTagRepository;
 use AtlasTorrent\Services\Torrent\TorrentBrowser;
 use AtlasTorrent\Support\TorrentRequestFilters;
 
@@ -44,6 +45,7 @@ final class TorrentController extends Controller
         private readonly PreferenceService $preferences,
         private readonly DownloadGuard $downloadGuard,
         private readonly TorrentTagRepository $tagRepository,
+        private readonly NotificationService $notifications,
     ) {
         parent::__construct($view, $session);
     }
@@ -143,6 +145,10 @@ final class TorrentController extends Controller
     {
         $page = $this->page($request);
         $view = $this->browser->show((int) $request->route('id'), $page, (int) $this->auth->id());
+
+        // Commentaires, validation, essaim : la fiche est ouverte, ses
+        // notifications sont vues (le statut est partagé avec l'application).
+        $this->notifications->markSeen((int) $this->auth->id(), 'torrent', (int) $request->route('id'));
 
         return $this->render('torrents.show', [
             'title' => (string) $view['torrent']['title'],
