@@ -223,6 +223,15 @@ return static function (TestRunner $test): void {
         $fil = $json($appel('GET', '/api/mobile/v1/messages/' . $conversation, [], $jeton));
         $test->same('message : le fil contient les deux messages', ['Bonjour !', 'Encore moi'], array_column($fil['items'] ?? [], 'content'));
         $test->same('boîte : la conversation est listée', [$conversation], array_column($json($appel('GET', '/api/mobile/v1/messages', [], $jeton))['direct']['items'] ?? [], 'id'));
+        $premierMsg = (int) ($fil['items'][0]['id'] ?? 0);
+        $test->same('message : modifier son message', 200, $appel('POST', '/api/mobile/v1/messages/' . $conversation . '/messages/' . $premierMsg . '/modifier', ['content' => 'Bonjour (corrigé)'], $jeton)->status());
+        $test->same('message : épingler', 200, $appel('POST', '/api/mobile/v1/messages/' . $conversation . '/epingler', [], $jeton)->status());
+        $test->same('message : archiver', 200, $appel('POST', '/api/mobile/v1/messages/' . $conversation . '/archiver', [], $jeton)->status());
+        $test->same('message : action inconnue', 404, $appel('POST', '/api/mobile/v1/messages/' . $conversation . '/supprimer', [], $jeton)->status());
+        $test->assert('message : recherche', in_array($conversation, array_column($json($appel('GET', '/api/mobile/v1/messages/recherche', [], $jeton, ['q' => 'corrigé']))['items'] ?? [], 'conversation_id'), true));
+        $test->same('signalement d’un message privé', 200, $appel('POST', '/api/mobile/v1/signaler', ['type' => 'message', 'id' => $premierMsg, 'reason' => 'spam'], $jeton)->status());
+        $test->same('signalement : type inconnu refusé', 403, $appel('POST', '/api/mobile/v1/signaler', ['type' => 'torrent', 'id' => 1, 'reason' => 'spam'], $jeton)->status());
+        $connection->execute('DELETE FROM `reports` WHERE `reporter_id` = :u', ['u' => $userId]);
         $connection->execute('DELETE FROM `conversations` WHERE `id` = :id', ['id' => $conversation]);
     }
 
@@ -273,6 +282,8 @@ return static function (TestRunner $test): void {
         $test->same('forum : supprimer un message refusé à un membre', 403, $appel('POST', '/api/mobile/v1/forum/sujets/' . $sujet . '/messages/' . $premierMessage . '/supprimer', [], $jeton)->status());
         $test->same('forum : message d’un autre sujet introuvable', 404, $appel('POST', '/api/mobile/v1/forum/sujets/' . ($sujet + 100000) . '/messages/' . $premierMessage . '/modifier', ['content' => 'x x'], $jeton)->status());
 
+        $test->same('forum : réagir à son propre message refusé', 403, $appel('POST', '/api/mobile/v1/forum/sujets/' . $sujet . '/messages/' . $premierMessage . '/reaction', ['reaction' => 'thanks'], $jeton)->status());
+        $test->assert('forum : réactions décrites par message', isset($fil['topic']['items'][0]['reactions']['helpful']));
         $connection->execute('DELETE FROM `forum_topics` WHERE `id` = :id', ['id' => $sujet]);
     }
 

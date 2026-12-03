@@ -72,7 +72,8 @@ final class MobileForumController
         $moderateur = $this->guard->can('forum.moderate');
 
         return new JsonResponse([
-            'topic' => $this->present->topic($topic, $thread),
+            'topic' => $this->present->topic($topic, $thread, $userId),
+            'reaction_labels' => MobilePresenter::FORUM_REACTIONS,
             'can_reply' => $this->guard->can('forum.reply') && !(bool) ($topic['is_locked'] ?? false),
             'can_moderate' => $moderateur,
             'move_targets' => $moderateur ? $this->forum->forumOptions() : [],
@@ -125,6 +126,24 @@ final class MobileForumController
         return new JsonResponse([
             'liked' => $this->engagement->toggleReaction($userId, $post, 'like'),
             'likes' => $this->forum->postReactionCounts((int) $post['id'])['like'] ?? 0,
+        ]);
+    }
+
+    /**
+     * Réaction au choix (J'aime, Utile, Merci), comme les boutons du site.
+     * Le service refuse une réaction inconnue ou sur son propre message.
+     */
+    public function react(Request $request): Response
+    {
+        $userId = $this->guard->require('forum.reply');
+        [, $post] = $this->postWithTopic($request);
+        $type = $request->string('reaction', 'like');
+        $actif = $this->engagement->toggleReaction($userId, $post, $type);
+
+        return new JsonResponse([
+            'reaction' => $type,
+            'mine' => $actif,
+            'counts' => $this->forum->postReactionCounts((int) $post['id']),
         ]);
     }
 

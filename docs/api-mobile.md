@@ -245,3 +245,18 @@ Les codes faux comptent dans la limite par origine de la connexion classique
 | Méthode | Route | Rôle |
 |---|---|---|
 | GET | `/hit-and-run` | `scope` (`all` par défaut, ou `infractions`), `page` : obligations du membre, statistiques, règles (`required_hours`, `grace_days`) ; les lignes en cours portent `seed_state` (`seeding`, `waiting`, `unknown`) et `seedtime_remaining_seconds`, relevés en direct auprès du tracker |
+
+## Compléments de parité (forum, messagerie, signalements)
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| POST | `/forum/sujets/{id}/messages/{postId}/reaction` | `reaction` : `like`, `helpful` ou `thanks` (bascule ; pas sur son propre message) |
+| POST | `/messages/{id}/messages/{messageId}/modifier` | `content` : corriger son message |
+| GET | `/messages/recherche` | `q` |
+| POST | `/messages/{id}/{action}` | `epingler` (`etat=off` pour retirer), `non-lu`, `archiver`, `desarchiver`, `quitter`, `renommer` (`subject`), `ajouter` (`username`), `retirer` / `transferer` (`user_id`) |
+| GET / POST | `/signaler` | motifs ; puis `type` (`forum_post`, `forum_topic`, `message`, `user`, `torrent_comment`), `id`, `reason`, `details` |
+
+Les sujets indiquent `can_mark_solution` (auteur du sujet ou modérateur) et
+chaque message `reactions` (`like`, `helpful`, `thanks` : nombre et choix du
+membre) et `own`. Les fils de messages privés indiquent `owner`,
+`participants` et, par message, `can_edit`.

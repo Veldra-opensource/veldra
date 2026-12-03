@@ -22,8 +22,8 @@ use AtlasTorrent\Services\ReportService;
 final class ReportController extends Controller
 {
     /** Fenêtre et quota : un signalement alerte, il ne sert pas à harceler. */
-    private const WINDOW = 3600;
-    private const MAX = 10;
+    public const WINDOW = 3600;
+    public const MAX = 10;
 
     public function __construct(
         View $view,
