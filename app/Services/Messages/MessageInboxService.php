@@ -106,9 +106,12 @@ final class MessageInboxService
     /**
      * Fil d'une conversation : messages, participants, état de lecture.
      *
+     * Le site affiche le plus récent en haut (page 1 = derniers messages) ;
+     * l'API mobile garde l'ordre chronologique attendu par l'application.
+     *
      * @return array<string, mixed>
      */
-    public function thread(int $conversationId, int $userId, int $page): array
+    public function thread(int $conversationId, int $userId, int $page, bool $newestFirst = false): array
     {
         $conversation = $this->access->conversation($conversationId);
         $member = $this->access->member($conversationId, $userId);
@@ -118,7 +121,7 @@ final class MessageInboxService
         $pages = max(1, (int) ceil($total / $perPage));
         $page = max(1, min($page, $pages));
 
-        $items = $this->messages->paginate($conversationId, $perPage, ($page - 1) * $perPage);
+        $items = $this->messages->paginate($conversationId, $perPage, ($page - 1) * $perPage, $newestFirst);
         $partners = $this->members->partners($conversationId, $userId);
         $isGroup = (string) ($conversation['type'] ?? 'direct') === 'group';
 

@@ -314,6 +314,15 @@ return static function (TestRunner $test): void {
         $test->assert('le message de service nomme l’invité', str_contains((string) $systemMessages[0]['content'], $names['c']));
         $test->assert('un message de service n’est pas modifiable', !$systemMessages[0]['can_edit']);
 
+        // Le site lit le fil à rebours : le plus récent (ici l'ajout) en haut.
+        $recent = $inbox->thread($directId, $authorId, 1, newestFirst: true);
+        $test->assert('le plus récent est en haut côté site', $recent['items'][0]['is_system']);
+        $test->same(
+            'ordre exactement inversé',
+            array_reverse(array_column($thread['items'], 'id')),
+            array_column($recent['items'], 'id'),
+        );
+
         $test->throws(
             'un message de service ne se corrige pas',
             ForbiddenException::class,

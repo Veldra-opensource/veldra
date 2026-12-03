@@ -119,12 +119,15 @@ final class MessageRepository extends Repository
     }
 
     /**
-     * Page du fil, du plus ancien au plus récent.
+     * Page du fil, du plus ancien au plus récent, ou l'inverse si demandé.
      *
      * @return array<int, array<string, mixed>>
      */
-    public function paginate(int $conversationId, int $limit, int $offset): array
+    public function paginate(int $conversationId, int $limit, int $offset, bool $newestFirst = false): array
     {
+        $direction = $newestFirst ? 'DESC' : 'ASC';
+
+
         return $this->connection->select(
             'SELECT m.`id`, m.`conversation_id`, m.`sender_id`, m.`content`, m.`created_at`,
                     m.`edited_at`, m.`kind`,
@@ -132,7 +135,7 @@ final class MessageRepository extends Repository
              FROM `messages` m
              JOIN `users` u ON u.`id` = m.`sender_id`
              WHERE m.`conversation_id` = :c
-             ORDER BY m.`id` ASC
+             ORDER BY m.`id` ' . $direction . '
              LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset),
             ['c' => $conversationId],
         );
