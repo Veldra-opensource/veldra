@@ -367,6 +367,14 @@
     overflow-wrap: anywhere;
 }
 
+/* Sur petit écran, le sommaire passe au-dessus du contenu : collant, il
+   recouvrirait les cartes au défilement. */
+@media (max-width: 60rem) {
+    .wiki-nav {
+        position: static;
+    }
+}
+
 @media (max-width: 640px) {
     .wiki-facts dt {
         flex-basis: 100%;

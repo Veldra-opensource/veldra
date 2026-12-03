@@ -109,8 +109,26 @@ function initOnglets() {
     };
 
     onglets.forEach((onglet) => {
-        onglet.addEventListener('click', () => afficher(onglet.dataset.tab));
+        onglet.addEventListener('click', () => {
+            afficher(onglet.dataset.tab);
+
+            // L'ancre suit l'onglet : copier l'adresse partage le bon onglet.
+            const ancre = onglet.getAttribute('aria-controls');
+
+            if (ancre !== null) {
+                history.replaceState(null, '', `#${ancre}`);
+            }
+        });
     });
+
+    // Une adresse qui vise un panneau (#projet-mobile) l'ouvre à l'arrivée.
+    const cible = onglets.find(
+        (onglet) => `#${onglet.getAttribute('aria-controls')}` === window.location.hash,
+    );
+
+    if (cible !== undefined) {
+        afficher(cible.dataset.tab);
+    }
 
     // Les flèches parcourent les onglets, comme l'attend un `role="tablist"`.
     onglets.forEach((onglet, index) => {

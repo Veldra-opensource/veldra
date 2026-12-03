@@ -1,0 +1,210 @@
+/**
+ * Wiki — page « Open source ».
+ *
+ * S'appuie sur les briques du wiki (cartes, onglets, listes, blocs de code) et
+ * n'ajoute que ce qui lui est propre : l'en-tête de présentation, l'icône des
+ * onglets et la grille des fonctionnalités.
+ */
+
+.os-link-icon,
+.os-hero__eyebrow-icon,
+.os-picker__svg,
+.os-project__svg {
+    flex-shrink: 0;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.os-link-icon,
+.os-hero__eyebrow-icon {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* --- En-tête ---------------------------------------------------------------- */
+
+.os-hero {
+    position: relative;
+    overflow: hidden;
+    border-color: color-mix(in srgb, var(--color-primary) 35%, var(--color-border));
+    background-image:
+        radial-gradient(
+            circle at 100% 0%,
+            color-mix(in srgb, var(--color-primary) 22%, transparent),
+            transparent 55%
+        ),
+        radial-gradient(
+            circle at 0% 100%,
+            color-mix(in srgb, var(--color-accent) 14%, transparent),
+            transparent 50%
+        );
+}
+
+.os-hero__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-full);
+    background-color: color-mix(in srgb, var(--color-primary) 16%, transparent);
+    color: var(--color-primary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.os-hero__title {
+    margin: 0;
+    color: var(--color-text);
+    font-size: clamp(1.25rem, 1rem + 1vw, 1.625rem);
+    line-height: 1.25;
+}
+
+.os-hero__stats {
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.os-hero__stat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: color-mix(in srgb, var(--color-surface-raised) 70%, transparent);
+}
+
+.os-hero__value {
+    color: var(--color-primary);
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.os-hero__label {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
+
+.os-hero__link {
+    align-self: flex-start;
+}
+
+/* --- Onglets ---------------------------------------------------------------- */
+
+.os-picker__item {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.os-picker__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.os-picker__icon,
+.os-project__icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    background-color: color-mix(in srgb, var(--color-primary) 14%, transparent);
+    color: var(--color-primary);
+}
+
+.os-picker__icon {
+    width: 2.25rem;
+    height: 2.25rem;
+}
+
+.os-picker__svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+/* --- Panneau d'un projet ---------------------------------------------------- */
+
+.os-project__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.os-project__icon {
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-lg);
+}
+
+.os-project__svg {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.os-project__name {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 1.25rem;
+}
+
+.os-project__tagline {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.os-project__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.os-features {
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.os-features__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-raised);
+}
+
+.os-features__title {
+    color: var(--color-text);
+}
+
+.os-features__text {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+    .os-project__actions .button {
+        flex: 1 1 100%;
+        white-space: normal;
+    }
+}

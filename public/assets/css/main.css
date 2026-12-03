@@ -27,6 +27,7 @@
    propre cache-buster : l'import ici ferait garder l'ancienne version en cache
    par le navigateur quand le fichier change. */
 @import url("wiki.css");
+@import url("wiki-open-source.css");
 /* Décor partagé par la 404 et les pages d'authentification. */
 @import url("dragon.css");
 /* Les pages d'erreur ont leur propre décor (404 animée). */
