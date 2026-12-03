@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AtlasTorrent\Validators;
 
+use AtlasTorrent\Services\AuthService;
+
 /**
  * Normalisation des identifiants avant validation.
  *
@@ -57,5 +59,36 @@ final class CredentialsInput
         // légitimement commencer ou finir par une espace, et la rogner
         // rendrait le compte inaccessible à son propriétaire.
         return $input;
+    }
+
+    /**
+     * Règles du formulaire de connexion.
+     *
+     * Partagées avec l'ajout d'un compte au sélecteur : les deux formulaires
+     * demandent exactement la même preuve.
+     *
+     * @return array<string, string>
+     */
+    public static function loginRules(): array
+    {
+        return [
+            'username' => 'required|string|max:32',
+            'password' => 'required|string|max:255',
+            'secret_code' => 'required|integer|range:0,' . AuthService::SECRET_CODE_MAX,
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function loginMessages(): array
+    {
+        return [
+            'username.required' => 'Renseignez votre pseudo.',
+            'password.required' => 'Renseignez votre mot de passe.',
+            'secret_code.required' => 'Renseignez votre code secret.',
+            'secret_code.integer' => 'Le code secret est un nombre : il ne peut contenir que des chiffres.',
+            'secret_code.range' => 'Le code secret doit être compris entre 0 et ' . AuthService::SECRET_CODE_MAX . '.',
+        ];
     }
 }

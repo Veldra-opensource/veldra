@@ -164,6 +164,11 @@ final class Session implements SessionStore
         $this->started = false;
     }
 
+    public function flush(): void
+    {
+        $_SESSION = [];
+    }
+
     public function id(): string
     {
         return session_id() ?: '';

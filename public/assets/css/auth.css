@@ -527,3 +527,64 @@
         font-size: 1.375rem;
     }
 }
+
+/* ─── Bouton « Switch » : comptes connectés dans le navigateur ─────── */
+
+.accounts {
+    display: grid;
+    gap: var(--space-4);
+    max-width: 40rem;
+    margin-bottom: var(--space-6);
+}
+
+.accounts__title {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.accounts__list {
+    display: grid;
+    gap: var(--space-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.accounts__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+}
+
+.accounts__item--current {
+    border-color: var(--color-primary);
+}
+
+.accounts__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.accounts__badge {
+    color: var(--color-primary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.accounts__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.accounts__note {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+}

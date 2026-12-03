@@ -150,6 +150,10 @@ final class SuggestionTestSession implements SessionStore
     {
     }
 
+    public function flush(): void
+    {
+    }
+
     public function id(): string
     {
         return 'test';

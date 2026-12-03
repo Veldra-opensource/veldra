@@ -37,5 +37,14 @@ interface SessionStore
 
     public function destroy(): void;
 
+    /**
+     * Vide toutes les données en gardant la session ouverte.
+     *
+     * Sert au changement de compte : rien de ce que le compte précédent a
+     * déposé (vérification du code secret, console déverrouillée…) ne doit
+     * profiter au suivant.
+     */
+    public function flush(): void;
+
     public function id(): string;
 }

@@ -76,6 +76,12 @@ final class InMemorySession implements SessionStore
         $this->flash = [];
     }
 
+    public function flush(): void
+    {
+        $this->data = [];
+        $this->flash = [];
+    }
+
     public function id(): string
     {
         return 'test-session';

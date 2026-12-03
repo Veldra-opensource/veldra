@@ -69,6 +69,10 @@ final class FakeSessionStore implements SessionStore
     {
     }
 
+    public function flush(): void
+    {
+    }
+
     public function id(): string
     {
         return $this->id;

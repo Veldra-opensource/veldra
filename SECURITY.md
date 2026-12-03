@@ -204,7 +204,14 @@ Utiliser :
 - identifiant session aléatoire
 - régénération après connexion
 - expiration automatique
-- destruction complète à la déconnexion
+- destruction complète à la déconnexion (tous les comptes du navigateur)
+
+Changement de compte (bouton « Switch », `AccountSwitchService`) :
+
+- ajouter un compte exige les trois facteurs et passe par les mêmes contrôles que la connexion (`LoginGate` : blocage, plafond anti-scraper, maintenance)
+- 5 comptes au plus par navigateur, un seul actif à la fois
+- chaque bascule vide la session (re-vérification du code secret, console du propriétaire…), régénère l'identifiant et le jeton CSRF
+- un compte en attente garde une empreinte HMAC de ses secrets hachés : si le mot de passe ou le code secret change, il faut le reconnecter
 
 Cookies :
 

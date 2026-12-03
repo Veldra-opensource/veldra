@@ -163,6 +163,12 @@ $canAdministration = $can('admin.access')
 
         <div class="dropdown__separator" role="separator"></div>
 
+        <a class="dropdown__item" role="menuitem" href="/comptes"
+           <?php if ($active === 'accounts') : ?>aria-current="page"<?php endif; ?>>
+            <?= $view->include('components.icon', ['name' => 'users', 'class' => 'button__icon']) ?>
+            Switch
+        </a>
+
         <form method="post" action="/connexion/deconnexion">
             <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
             <button class="dropdown__item dropdown__item--danger" role="menuitem" type="submit">
