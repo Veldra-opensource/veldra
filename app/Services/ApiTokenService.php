@@ -41,9 +41,19 @@ final class ApiTokenService
      */
     public const SCOPE_UPLOAD = 'upload';
 
+    /**
+     * Portée qui permet à Veldra Upload d'ouvrir une session du site dans son
+     * navigateur intégré (POST /api/v1/application/session-site).
+     *
+     * Une session du site donne plus de droits que le jeton lui-même : elle
+     * n'est jamais accordée sans que le membre l'ait choisi, jeton par jeton.
+     */
+    public const SCOPE_SITE = 'site';
+
     /** Portées connues, avec leur libellé pour la page des réglages. */
     public const SCOPES = [
         self::SCOPE_UPLOAD => 'Publier des torrents',
+        self::SCOPE_SITE => 'Ouvrir le site dans Veldra Upload',
     ];
 
     public function __construct(

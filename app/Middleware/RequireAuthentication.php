@@ -48,6 +48,10 @@ final class RequireAuthentication implements Middleware
         '/code-secret-oublie',
         '/contacter-le-staff',
 
+        // Veldra Upload ouvre ici la session de son navigateur intégré, avec
+        // un code à usage unique : on n'est pas encore connecté en arrivant.
+        '/application/ouvrir-session',
+
         // L'aide DNS sert précisément à qui n'arrive pas à joindre le site :
         // exiger une connexion pour la lire la rendrait inutile au moment où
         // elle est nécessaire. Elle ne décrit que des résolveurs publics

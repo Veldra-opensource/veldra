@@ -39,6 +39,10 @@ $router->group(
     static function (Router $router): void {
         $router->get('/moi', [V1Controller::class, 'me'])->setName('api.v1.me');
 
+        // Veldra Upload : code à usage unique pour ouvrir le site dans sa
+        // fenêtre (portée `site`, voir AppSiteLoginService).
+        $router->post('/application/session-site', [AppAuthorizationController::class, 'siteCode'])->setName('api.v1.app-site');
+
         $router->get('/derniers', [V1Controller::class, 'latest'])->setName('api.v1.latest');
         $router->get('/categories', [V1Controller::class, 'categories'])->setName('api.v1.categories');
 

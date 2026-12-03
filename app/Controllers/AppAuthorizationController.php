@@ -14,7 +14,11 @@ use AtlasTorrent\Core\Session\SessionStore;
 use AtlasTorrent\Core\View\View;
 use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Services\ApiTokenService;
+use AtlasTorrent\Services\Api\ApiContext;
 use AtlasTorrent\Services\AppAuthorizationService;
+use AtlasTorrent\Services\AppSiteLoginService;
+use AtlasTorrent\Services\PermissionService;
+use AtlasTorrent\Services\Staff\MaintenanceService;
 use AtlasTorrent\Services\AuthService;
 use AtlasTorrent\Services\LoginThrottle;
 
@@ -36,6 +40,10 @@ final class AppAuthorizationController extends Controller
         private readonly ApiTokenService $tokens,
         private readonly LoginThrottle $throttle,
         private readonly UserRepository $users,
+        private readonly AppSiteLoginService $siteLogins,
+        private readonly ApiContext $context,
+        private readonly MaintenanceService $maintenance,
+        private readonly PermissionService $permissions,
     ) {
         parent::__construct($view, $session);
     }
@@ -136,6 +144,70 @@ final class AppAuthorizationController extends Controller
             'scopes' => $result['scopes'],
             'username' => $this->users->findById($result['user_id'])?->username ?? '',
         ]))->withHeaders(['Cache-Control' => 'no-store']);
+    }
+
+    /**
+     * Code d'ouverture du site (POST /api/v1/application/session-site).
+     *
+     * Authentifié par jeton (AuthenticateApiToken). Le jeton doit porter la
+     * portée `site`, choisie par le membre : une session du site donne plus
+     * de droits que le jeton seul.
+     */
+    public function siteCode(): Response
+    {
+        $userId = $this->context->userId() ?? throw new ForbiddenException();
+
+        if (!$this->context->hasScope(ApiTokenService::SCOPE_SITE)) {
+            return new JsonResponse([
+                'error' => 'portee_insuffisante',
+                'message' => 'Ce jeton ne peut pas ouvrir le site. Autorisez-le dans Paramètres › Accès '
+                    . '(« Ouvrir le site dans Veldra Upload »).',
+            ], 403);
+        }
+
+        if ($this->users->findById($userId)?->isPreview === true) {
+            return new JsonResponse(['error' => 'lecture_seule', 'message' => 'Ce compte est en lecture seule.'], 403);
+        }
+
+        return (new JsonResponse([
+            'code' => $this->siteLogins->issue($userId),
+            'path' => '/application/ouvrir-session',
+            'expires_in' => AppSiteLoginService::TTL_SECONDS,
+        ]))->withHeaders(['Cache-Control' => 'no-store']);
+    }
+
+    /**
+     * Ouverture de la session dans le navigateur intégré de Veldra Upload.
+     *
+     * POST avec l'en-tête X-Veldra-Upload : un formulaire d'un autre site ne
+     * peut pas le poser, si bien que personne ne peut forcer un navigateur à
+     * ouvrir la session d'un compte choisi par un tiers.
+     */
+    public function openSession(Request $request): Response
+    {
+        if ($request->header(AppSiteLoginService::HEADER) !== 'session') {
+            throw new ForbiddenException('Ouverture réservée à Veldra Upload.');
+        }
+
+        $userId = $this->siteLogins->consume($request->string('code'));
+
+        if ($userId === null) {
+            $this->throttle->recordOriginFailure($request);
+            $this->flash('danger', 'Ouverture du site expirée. Connectez-vous normalement.');
+
+            return $this->redirect('/connexion');
+        }
+
+        if ($this->maintenance->isMaintenance() && !$this->permissions->has($userId, 'admin.access')) {
+            $this->flash('warning', 'Le site est en maintenance. Réessayez dans un moment.');
+
+            return $this->redirect('/connexion');
+        }
+
+        // Une autre session ouverte dans ce navigateur cède la place.
+        $this->auth->login($userId);
+
+        return $this->redirect('/');
     }
 
     /**

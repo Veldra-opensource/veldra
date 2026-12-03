@@ -208,12 +208,14 @@ $router->post('/parametres/acces/rss', [AccessSettingsController::class, 'regene
 $router->post('/parametres/acces/qr-mobile', [AccessSettingsController::class, 'createMobileQr'])->setName('settings.mobile-qr');
 $router->post('/parametres/acces/jetons', [AccessSettingsController::class, 'createToken'])->setName('settings.token.create');
 $router->post('/parametres/acces/jetons/{id:\d+}/publication', [AccessSettingsController::class, 'toggleUploadScope'])->setName('settings.token.upload');
+$router->post('/parametres/acces/jetons/{id:\d+}/site', [AccessSettingsController::class, 'toggleSiteScope'])->setName('settings.token.site');
 $router->post('/parametres/acces/jetons/{id:\d+}/revoquer', [AccessSettingsController::class, 'revokeToken'])->setName('settings.token.revoke');
 
 // « Se connecter avec Veldra » : une application de bureau (Veldra Upload)
 // obtient un jeton après le consentement du membre, connecté ici même.
 $router->get('/application/{client:[a-z-]+}/autoriser/{challenge:[A-Za-z0-9_-]+}', [AppAuthorizationController::class, 'show'])->setName('app-auth.show');
 $router->post('/application/{client:[a-z-]+}/autoriser/{challenge:[A-Za-z0-9_-]+}', [AppAuthorizationController::class, 'decide'])->setName('app-auth.decide');
+$router->post('/application/ouvrir-session', [AppAuthorizationController::class, 'openSession'])->setName('app-auth.open-session');
 $router->get('/application/autorisee', [AppAuthorizationController::class, 'granted'])->setName('app-auth.granted');
 $router->get('/application/refusee', [AppAuthorizationController::class, 'denied'])->setName('app-auth.denied');
 

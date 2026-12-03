@@ -23,5 +23,5 @@ return static function (TestRunner $test): void {
 
     $test->assert('Veldra Upload est une application connue', AppAuthorizationService::client('veldra-upload') !== null);
     $test->assert('application inconnue refusée', AppAuthorizationService::client('autre-chose') === null);
-    $test->same('Veldra Upload ne reçoit que la portée de publication', ['upload'], AppAuthorizationService::client('veldra-upload')['scopes'] ?? null);
+    $test->same('Veldra Upload reçoit publication et ouverture du site', ['upload', 'site'], AppAuthorizationService::client('veldra-upload')['scopes'] ?? null);
 };

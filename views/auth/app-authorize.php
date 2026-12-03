@@ -33,7 +33,7 @@ $action = '/application/' . rawurlencode($clientId) . '/autoriser/' . rawurlenco
     </p>
 
     <div class="app-consent">
-        <p class="app-consent__label">Si vous acceptez, un jeton d’API sera créé avec ce seul droit :</p>
+        <p class="app-consent__label">Si vous acceptez, un jeton d’API sera créé avec ces seuls droits :</p>
         <ul class="app-consent__scopes">
             <?php foreach ($scopeLabels as $label) : ?>
                 <li><?= e($label) ?></li>

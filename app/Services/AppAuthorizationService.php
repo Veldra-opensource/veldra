@@ -41,7 +41,7 @@ final class AppAuthorizationService
     public const CLIENTS = [
         'veldra-upload' => [
             'name' => 'Veldra Upload',
-            'scopes' => [ApiTokenService::SCOPE_UPLOAD],
+            'scopes' => [ApiTokenService::SCOPE_UPLOAD, ApiTokenService::SCOPE_SITE],
         ],
     ];
 

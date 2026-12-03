@@ -233,6 +233,30 @@ final class AccessSettingsController extends Controller
         return $this->redirect('/parametres/acces');
     }
 
+    /**
+     * Accorde ou retire à un jeton le droit d'ouvrir le site dans Veldra Upload.
+     */
+    public function toggleSiteScope(Request $request): Response
+    {
+        $accorder = $request->string('site') === '1';
+
+        try {
+            $this->tokens->setScope(
+                (int) $request->route('id'),
+                $this->userId(),
+                ApiTokenService::SCOPE_SITE,
+                $accorder,
+            );
+            $this->flash('success', $accorder
+                ? 'Veldra Upload pourra ouvrir le site avec ce jeton.'
+                : 'Ce jeton ne peut plus ouvrir le site.');
+        } catch (ForbiddenException $refus) {
+            $this->flash('danger', $refus->getMessage());
+        }
+
+        return $this->redirect('/parametres/acces');
+    }
+
     public function revokeToken(Request $request): Response
     {
         try {

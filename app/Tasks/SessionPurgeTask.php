@@ -8,6 +8,7 @@ use AtlasTorrent\Core\Config;
 use AtlasTorrent\Core\Scheduler\Task;
 use AtlasTorrent\Core\Session\SessionFiles;
 use AtlasTorrent\Repositories\AppAuthorizationRepository;
+use AtlasTorrent\Repositories\AppSiteLoginRepository;
 use AtlasTorrent\Repositories\MobileQrLoginRepository;
 use AtlasTorrent\Repositories\MobileSessionRepository;
 
@@ -27,6 +28,7 @@ final class SessionPurgeTask implements Task
         private readonly MobileSessionRepository $mobileSessions,
         private readonly ?MobileQrLoginRepository $mobileQr = null,
         private readonly ?AppAuthorizationRepository $appAuthorizations = null,
+        private readonly ?AppSiteLoginRepository $appSiteLogins = null,
     ) {
     }
 
@@ -55,6 +57,7 @@ final class SessionPurgeTask implements Task
         $this->mobileQr?->purge();
         // Codes d'autorisation d'application périmés (Veldra Upload).
         $this->appAuthorizations?->purge();
+        $this->appSiteLogins?->purge();
 
         return sprintf('%d session(s) purgée(s), %d session(s) mobile(s)', $purgees, $mobiles);
     }

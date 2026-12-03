@@ -76,7 +76,7 @@ return static function (TestRunner $test): void {
         $donnees = $json($ok);
         $test->same('bon secret : jeton délivré', 200, $ok->status());
         $test->assert('jeton au format du site', str_starts_with((string) ($donnees['token'] ?? ''), 'atlas_'));
-        $test->same('portée de publication seulement', ['upload'], $donnees['scopes'] ?? null);
+        $test->assert('portée de publication accordée', in_array('upload', $donnees['scopes'] ?? [], true));
         $test->same('pseudo renvoyé', $username, $donnees['username'] ?? null);
         $test->same('le jeton ouvre /api/v1/moi', 200, $application->handle(Request::create('GET', '/api/v1/moi', [], [], [
             'HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer ' . $donnees['token'],
@@ -90,6 +90,45 @@ return static function (TestRunner $test): void {
         $code = $service->issue($userId, 'veldra-upload', $challenge);
         $connection->execute('UPDATE `app_authorizations` SET `expires_at` = NOW() - INTERVAL 1 SECOND WHERE `user_id` = :u', ['u' => $userId]);
         $test->same('code expiré refusé', 400, $appel(['code' => $code, 'code_verifier' => $verifier])->status());
+
+        $test->same('le jeton de l’application peut ouvrir le site', ['upload', 'site'], $donnees['scopes'] ?? null);
+
+        // --- Ouverture du site dans Veldra Upload --------------------------
+        $siteCode = static function (string $jeton) use ($application): Response {
+            return $application->handle(Request::create('POST', '/api/v1/application/session-site', [], [], [
+                'HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer ' . $jeton,
+                'REMOTE_ADDR' => '203.0.113.' . random_int(1, 254),
+            ]));
+        };
+        $ouvrir = static function (string $code, bool $entete = true) use ($application): Response {
+            $server = ['REMOTE_ADDR' => '203.0.113.' . random_int(1, 254)];
+            if ($entete) {
+                $server['HTTP_X_VELDRA_UPLOAD'] = 'session';
+            }
+
+            return $application->handle(Request::create('POST', '/application/ouvrir-session', [], ['code' => $code], $server));
+        };
+
+        $reponse = $siteCode($donnees['token']);
+        $test->same('code d’ouverture délivré', 200, $reponse->status());
+        $code = (string) ($json($reponse)['code'] ?? '');
+        $test->assert('code au bon format', str_starts_with($code, 'veldra-site:'));
+
+        $sansEntete = $ouvrir($code, false);
+        $test->assert('sans l’en-tête X-Veldra-Upload : refusé', $sansEntete->status() >= 400);
+
+        $session = $container->make(SessionStore::class);
+        $session->forget('__user_id');
+        $ok = $ouvrir($code);
+        $test->same('avec le code et l’en-tête : redirigé vers l’accueil', '/', $ok->headers()['location'] ?? null);
+        $test->same('la session du site est ouverte pour ce compte', $userId, $container->make(\AtlasTorrent\Services\AuthService::class)->id());
+
+        $session->forget('__user_id');
+        $test->same('le code ne sert qu’une fois', '/connexion', $ouvrir($code)->headers()['location'] ?? null);
+
+        // Un jeton collé à la main, sans la portée `site`, ne l'ouvre pas.
+        $manuel = $container->make(\AtlasTorrent\Services\ApiTokenService::class)->create($userId, 'Manuel', ['upload']);
+        $test->same('jeton sans la portée site : refusé', 403, $siteCode($manuel['token'])->status());
 
         $test->throws('application inconnue refusée', \AtlasTorrent\Core\Exceptions\ForbiddenException::class, static fn () => $service->issue($userId, 'inconnue', $challenge));
     } finally {

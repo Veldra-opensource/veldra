@@ -247,6 +247,7 @@ ob_start();
                             · <?= in_array('upload', $token['scopes'] ?? [], true)
                                 ? 'lecture et publication'
                                 : 'lecture seule' ?>
+                            <?= in_array('site', $token['scopes'] ?? [], true) ? '· ouvre le site dans Veldra Upload' : '' ?>
                         </span>
                     </div>
 
@@ -263,6 +264,16 @@ ob_start();
                         <input type="hidden" name="upload" value="<?= $publie ? '0' : '1' ?>">
                         <button class="button button--ghost button--small" type="submit">
                             <?= $publie ? 'Retirer la publication' : 'Autoriser la publication' ?>
+                        </button>
+                    </form>
+
+                    <?php $site = in_array('site', $token['scopes'] ?? [], true); ?>
+                    <form method="post" action="/parametres/acces/jetons/<?= e($token['id']) ?>/site">
+                        <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                        <input type="hidden" name="site" value="<?= $site ? '0' : '1' ?>">
+                        <button class="button button--ghost button--small" type="submit"
+                                title="Veldra Upload connecte alors aussi le site affiché dans sa fenêtre">
+                            <?= $site ? 'Retirer l’ouverture du site' : 'Autoriser l’ouverture du site' ?>
                         </button>
                     </form>
 
@@ -299,6 +310,8 @@ ob_start();
             <p class="field__hint">
                 Sans case cochée, le jeton ne fait que lire. Ne cochez « Publier des torrents »
                 que pour un outil d’envoi en qui vous avez confiance : il publiera en votre nom.
+                « Ouvrir le site dans Veldra Upload » permet à Veldra Upload de vous connecter
+                au site dans sa fenêtre : ne la cochez que pour lui.
             </p>
 
             <div class="form-actions">
