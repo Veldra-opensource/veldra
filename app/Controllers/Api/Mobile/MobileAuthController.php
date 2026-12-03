@@ -15,6 +15,7 @@ use AtlasTorrent\Services\AuthService;
 use AtlasTorrent\Services\LoginSuccessLimit;
 use AtlasTorrent\Services\LoginThrottle;
 use AtlasTorrent\Services\Mobile\MobileGuard;
+use AtlasTorrent\Services\Mobile\MobileAchievementService;
 use AtlasTorrent\Services\Mobile\MobileQrLoginService;
 use AtlasTorrent\Services\Mobile\MobileSessionService;
 use AtlasTorrent\Services\PermissionService;
@@ -46,6 +47,7 @@ final class MobileAuthController
         private readonly ApiContext $context,
         private readonly UploadEligibilityService $eligibility,
         private readonly MobileQrLoginService $qr,
+        private readonly MobileAchievementService $achievements,
     ) {
     }
 
@@ -93,6 +95,8 @@ final class MobileAuthController
         }
 
         $session = $this->sessions->open($userId, mb_substr($request->string('device'), 0, 60));
+        $this->achievements->unlock($userId, MobileAchievementService::FIRST_LOGIN);
+        $this->achievements->unlock($userId, MobileAchievementService::QR_LOGIN);
 
         return new JsonResponse([
             'token' => $session['token'],
@@ -181,6 +185,7 @@ final class MobileAuthController
         $this->throttle->clear($username);
 
         $session = $this->sessions->open($userId, (string) ($data['device'] ?? ''));
+        $this->achievements->unlock($userId, MobileAchievementService::FIRST_LOGIN);
 
         return new JsonResponse([
             'token' => $session['token'],
@@ -205,7 +210,13 @@ final class MobileAuthController
 
     public function me(): Response
     {
-        return new JsonResponse(['user' => $this->profile($this->context->requireUserId())]);
+        $userId = $this->context->requireUserId();
+
+        // Une session mobile valide prouve l'usage de l'application : les
+        // membres connectés avant l'arrivée des succès reçoivent le leur.
+        $this->achievements->unlock($userId, MobileAchievementService::FIRST_LOGIN);
+
+        return new JsonResponse(['user' => $this->profile($userId)]);
     }
 
     /**

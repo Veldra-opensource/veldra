@@ -11,6 +11,7 @@ use AtlasTorrent\Core\Http\JsonResponse;
 use AtlasTorrent\Core\Http\Request;
 use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Repositories\UserRepository;
+use AtlasTorrent\Services\Mobile\MobileAchievementService;
 use AtlasTorrent\Services\Api\ApiContext;
 use AtlasTorrent\Services\Community\ChatModerationService;
 use AtlasTorrent\Services\Community\ChatService;
@@ -29,6 +30,7 @@ final class MobileChatController
         private readonly ChatService $chat,
         private readonly ChatModerationService $moderation,
         private readonly UserRepository $users,
+        private readonly MobileAchievementService $achievements,
     ) {
     }
 
@@ -89,10 +91,17 @@ final class MobileChatController
     {
         $id = (int) $request->route('id');
 
-        return $this->attempt(fn (): array => [
-            'id' => $id,
-            'reactions' => $this->chat->react($this->context->requireUserId(), $id, $request->string('emoji')),
-        ]);
+        return $this->attempt(function () use ($request, $id): array {
+            $userId = $this->context->requireUserId();
+            $emoji = $request->string('emoji');
+            $reactions = $this->chat->react($userId, $id, $emoji);
+
+            // Seule une réaction posée compte (pas celle qu'on retire).
+            $posee = array_filter($reactions, static fn (array $r): bool => $r['emoji'] === $emoji && $r['mine']) !== [];
+            $succes = $posee ? $this->achievements->chatReaction($userId) : null;
+
+            return ['id' => $id, 'reactions' => $reactions, 'achievements' => $succes !== null ? [$succes] : []];
+        });
     }
 
     public function destroy(Request $request): Response

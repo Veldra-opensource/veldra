@@ -35,6 +35,7 @@ $motifsBonus = [
     'event' => 'Concours',
     'purchase' => 'Achats boutique',
     'gift' => 'Dons',
+    'mobile_wheel' => 'Roue de la fortune',
     'game' => 'Mini-jeux',
 ];
 

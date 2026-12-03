@@ -350,6 +350,102 @@ return static function (TestRunner $test): void {
         }
     }
 
+    // --- Roue de la fortune et succès ----------------------------------------
+    $roue = $json($appel('GET', '/api/mobile/v1/roue', [], $jeton));
+    $test->assert('roue : disponible au premier passage', ($roue['available'] ?? false) === true);
+    $test->same('roue : probabilités publiques, total 100 %', 100.0, round(array_sum(array_column($roue['prizes'] ?? [], 'percent')), 1));
+    $tour = $appel('POST', '/api/mobile/v1/roue/tourner', [], $jeton);
+    $gain = $json($tour);
+    $test->same('roue : premier tour accepté', 200, $tour->status());
+    $test->assert('roue : la case gagnée est dans le barème', isset(\AtlasTorrent\Services\Mobile\MobileWheelService::PRIZES[$gain['index'] ?? -1]));
+    $test->assert('roue : succès « Premier tour »', in_array('Premier tour', $gain['achievements'] ?? [], true));
+    $test->same('roue : second tour du jour refusé', 429, $appel('POST', '/api/mobile/v1/roue/tourner', [], $jeton)->status());
+    $test->assert('roue : indisponible jusqu’à demain', ($json($appel('GET', '/api/mobile/v1/roue', [], $jeton))['available'] ?? true) === false);
+
+    // Série : la veille comptée, le 7e jour décerne « Fidèle au poste ».
+    $connection->execute(
+        'UPDATE `mobile_wheel` SET `last_spin_on` = CURDATE() - INTERVAL 1 DAY, `streak` = 6 WHERE `user_id` = :u',
+        ['u' => $userId],
+    );
+    $serie = $json($appel('POST', '/api/mobile/v1/roue/tourner', [], $jeton));
+    $test->same('roue : série de 7 jours', 7, $serie['streak'] ?? 0);
+    $test->assert('roue : succès « Fidèle au poste »', in_array('Fidèle au poste', $serie['achievements'] ?? [], true));
+
+    // Le tirage suit les poids : bornes du barème.
+    $test->same('roue : tirage 1 → première case', 0, \AtlasTorrent\Services\Mobile\MobileWheelService::draw(1));
+    $test->same('roue : dernier tirage → dernière case', count(\AtlasTorrent\Services\Mobile\MobileWheelService::PRIZES) - 1,
+        \AtlasTorrent\Services\Mobile\MobileWheelService::draw(\AtlasTorrent\Services\Mobile\MobileWheelService::totalWeight()));
+
+    $succes = $json($appel('GET', '/api/mobile/v1/succes', [], $jeton))['achievements'] ?? [];
+    $acquis = array_column(array_filter($succes, static fn (array $s): bool => $s['owned']), 'slug');
+    $test->assert('succès : connexion depuis l’application', in_array('mobile_first_login', $acquis, true));
+    $test->assert('succès : seuls les succès mobiles sont listés', $succes !== [] && array_filter(array_column($succes, 'slug'), static fn (string $s): bool => !str_starts_with($s, 'mobile_')) === []);
+    $test->assert('succès : aucune route pour en réclamer un', in_array(
+        $appel('POST', '/api/mobile/v1/succes', ['slug' => 'mobile_wheel_jackpot'], $jeton)->status(),
+        [404, 405],
+        true,
+    ));
+
+    // --- Rapport de bug -------------------------------------------------------
+    $reglagesGithub = $container->make(\AtlasTorrent\Core\Config::class);
+    $reglagesGithub->set('github.bug_reports.token', '');
+    $test->same('bug : sans jeton serveur, désactivé', false, $json($appel('GET', '/api/mobile/v1/rapport-bug', [], $jeton))['enabled'] ?? null);
+    $test->same('bug : sans jeton serveur, 503', 503, $appel('POST', '/api/mobile/v1/rapport-bug', ['title' => 'Plantage', 'description' => 'L’écran reste blanc.'], $jeton)->status());
+
+    $envoye = new class implements \AtlasTorrent\Core\Http\HttpClientInterface {
+        /** @var list<array{url: string, payload: array<string, mixed>, headers: array<string, string>}> */
+        public array $appels = [];
+
+        public function post(string $url, array $payload, array $headers = []): array
+        {
+            $this->appels[] = ['url' => $url, 'payload' => $payload, 'headers' => $headers];
+
+            return ['ok' => true, 'status' => 201, 'body' => json_encode(['number' => 42, 'html_url' => 'https://github.com/o/r/issues/42'])];
+        }
+
+        public function get(string $url, array $headers = []): array
+        {
+            return ['ok' => false, 'status' => 0, 'body' => ''];
+        }
+
+        public function delete(string $url, array $headers = []): array
+        {
+            return ['ok' => false, 'status' => 0, 'body' => ''];
+        }
+
+        public function getMany(array $urls, array $headers = []): array
+        {
+            return [];
+        }
+    };
+    $vraiClient = $container->make(\AtlasTorrent\Core\Http\HttpClientInterface::class);
+    $container->instance(\AtlasTorrent\Core\Http\HttpClientInterface::class, $envoye);
+    $reglagesGithub->set('github.bug_reports.token', 'jeton-de-test');
+
+    $rapport = $appel('POST', '/api/mobile/v1/rapport-bug', [
+        'title' => 'Le chat se fige',
+        'description' => "Après 10 min le chat se fige. Mon IP 192.168.1.20, passkey 0123456789abcdef0123456789abcdef, lien https://veldra.cc/rss?passkey=abc",
+        'app_version' => '0.8.0',
+        'device' => 'Galaxy Z Fold',
+    ], $jeton);
+    $test->same('bug : issue créée', 201, $rapport->status());
+    $test->same('bug : numéro renvoyé', 42, $json($rapport)['number'] ?? 0);
+    $corps = (string) ($envoye->appels[0]['payload']['body'] ?? '');
+    $test->assert('bug : jeton dans l’en-tête, côté serveur', ($envoye->appels[0]['headers']['Authorization'] ?? '') === 'Bearer jeton-de-test');
+    $test->assert('bug : ni IP, ni passkey, ni paramètres de lien', !str_contains($corps, '192.168') && !str_contains($corps, '0123456789abcdef') && !str_contains($corps, 'passkey=abc'));
+    $test->assert('bug : aucun pseudo dans l’issue', !str_contains($corps, $username) && !str_contains((string) ($envoye->appels[0]['payload']['title'] ?? ''), $username));
+
+    $statuts = [];
+
+    for ($i = 0; $i < 3; $i++) {
+        $statuts[] = $appel('POST', '/api/mobile/v1/rapport-bug', ['title' => 'Encore un bug', 'description' => 'Description suffisante.'], $jeton)->status();
+    }
+
+    $test->same('bug : limite de 3 rapports par heure', [201, 201, 429], $statuts);
+    $test->same('bug : la requête refusée n’atteint pas GitHub', 3, count($envoye->appels));
+    $container->instance(\AtlasTorrent\Core\Http\HttpClientInterface::class, $vraiClient);
+    $reglagesGithub->set('github.bug_reports.token', '');
+
     // --- Sessions et déconnexion ---------------------------------------------
     $liste = $json($appel('GET', '/api/mobile/v1/sessions', [], $jeton))['sessions'] ?? [];
     $test->same('une session listée, marquée courante', [true], array_column($liste, 'current'));
@@ -392,6 +488,9 @@ return static function (TestRunner $test): void {
     ])->status());
 
     // --- Nettoyage -----------------------------------------------------------
+    foreach (['mobile_wheel', 'mobile_counters', 'user_badges', 'upload_credits', 'bonus_events'] as $table) {
+        $connection->execute("DELETE FROM `{$table}` WHERE `user_id` = :id", ['id' => $userId]);
+    }
     $connection->execute('DELETE FROM `users` WHERE `id` = :id', ['id' => $userId]);
     $test->same('nettoyage : sessions supprimées avec le compte', 0, (int) $connection->scalar(
         'SELECT COUNT(*) FROM `mobile_sessions` WHERE `user_id` = :u',
