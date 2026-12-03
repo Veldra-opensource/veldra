@@ -12,6 +12,7 @@ use AtlasTorrent\Controllers\Api\Mobile\MobileCatalogController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileChatController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileForumController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileGameController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileHitAndRunController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileMessageController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileModerationController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileNotificationController;
@@ -91,6 +92,8 @@ $router->group(
             ->setName('api.mobile.notifications.all-read');
         $router->post('/notifications/{id:\d+}/lu', [MobileNotificationController::class, 'markRead'])
             ->setName('api.mobile.notifications.read');
+
+        $router->get('/hit-and-run', [MobileHitAndRunController::class, 'index'])->setName('api.mobile.hit-and-run');
 
         $router->get('/accueil', [MobileCatalogController::class, 'home'])->setName('api.mobile.home');
         $router->get('/torrents', [MobileCatalogController::class, 'torrents'])->setName('api.mobile.torrents');

@@ -222,6 +222,9 @@ return static function (TestRunner $test): void {
         $connection->execute('DELETE FROM `conversations` WHERE `id` = :id', ['id' => $conversation]);
     }
 
+    $hr = $json($appel('GET', '/api/mobile/v1/hit-and-run', [], $jeton));
+    $test->assert('hit & run : liste et règles', isset($hr['items'], $hr['stats'], $hr['required_hours']));
+
     // --- Notifications --------------------------------------------------------
     $premier = $json($appel('GET', '/api/mobile/v1/notifications/nouvelles', [], $jeton, ['forum_tout' => '1']));
     $test->assert('nouvelles : repère de date fourni', preg_match('/^\d{4}-\d{2}-\d{2} /', (string) ($premier['server_time'] ?? '')) === 1);

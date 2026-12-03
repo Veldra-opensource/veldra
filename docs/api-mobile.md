@@ -239,3 +239,9 @@ code annule le précédent. Seule son empreinte est stockée (`mobile_qr_logins`
 
 Les codes faux comptent dans la limite par origine de la connexion classique
 (`LoginThrottle`) : un balayage est bloqué comme une attaque sur les mots de passe.
+
+## Hit & Run et suivi du seed
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/hit-and-run` | `scope` (`all` par défaut, ou `infractions`), `page` : obligations du membre, statistiques, règles (`required_hours`, `grace_days`) ; les lignes en cours portent `seed_state` (`seeding`, `waiting`, `unknown`) et `seedtime_remaining_seconds`, relevés en direct auprès du tracker |
