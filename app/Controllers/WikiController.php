@@ -17,6 +17,7 @@ use AtlasTorrent\Services\Wiki\ApiClientCatalog;
 use AtlasTorrent\Services\Wiki\DnsCatalog;
 use AtlasTorrent\Services\Wiki\DnsScriptBuilder;
 use AtlasTorrent\Services\Wiki\JackettDefinition;
+use AtlasTorrent\Services\Wiki\OpenSourceCatalog;
 use AtlasTorrent\Services\Wiki\WikiFacts;
 
 /**
@@ -99,6 +100,12 @@ final class WikiController extends Controller
             'title' => 'Ça ne marche pas',
             'intro' => 'Les pannes courantes et ce qu\'il faut vérifier, dans l\'ordre.',
             'icon' => 'help',
+        ],
+        'open-source' => [
+            'title' => 'Open source',
+            'intro' => 'Le code du site, de l\'application mobile et de l\'application PC : '
+                . 'tout est public, libre et vérifiable.',
+            'icon' => 'code',
         ],
     ];
 
@@ -212,6 +219,13 @@ final class WikiController extends Controller
                 'clients' => ApiClientCatalog::all($baseUrl),
                 'defaultClient' => ApiClientCatalog::defaultId(),
                 'categories' => ApiClientCatalog::categories(),
+            ],
+            'open-source' => [
+                'projects' => OpenSourceCatalog::projects(),
+                'defaultProject' => OpenSourceCatalog::defaultId(),
+                'githubAccount' => OpenSourceCatalog::GITHUB_ACCOUNT,
+                'license' => OpenSourceCatalog::LICENSE,
+                'securityUrl' => OpenSourceCatalog::securityUrl(),
             ],
             default => [],
         };

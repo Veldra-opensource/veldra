@@ -290,8 +290,10 @@
 /* --- Adaptation ------------------------------------------------------------------ */
 
 @media (max-width: 60rem) {
+    /* minmax(0, …) : sans lui, la rangée d'onglets défilante élargit la
+       colonne à sa propre longueur et toute la page déborde de l'écran. */
     .settings {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     /* Les onglets passent en rangée défilante : empilés verticalement, ils
