@@ -16,6 +16,7 @@ use AtlasTorrent\Core\Http\Request;
 use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Core\Security\RateLimiter;
 use AtlasTorrent\Middleware\AuthenticateApiToken;
+use AtlasTorrent\Repositories\UserCredentialRepository;
 use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Services\Api\ApiContext;
 use AtlasTorrent\Services\Api\TmdbEnrichment;
@@ -304,6 +305,19 @@ return static function (TestRunner $test): void {
         $test->same('/moi : peut publier', true, $moi['upload']['allowed'] ?? null);
         $test->same('/moi : portées du jeton', ['upload'], $moi['token_scopes'] ?? null);
         $test->same('/moi : ce jeton peut publier', true, $moi['token_can_upload'] ?? null);
+
+        // Veldra Upload construit ses .torrent avec ces adresses : un jeton
+        // limité à la publication doit les recevoir, clé du compte comprise.
+        $passkeyMembre = (string) $container->make(UserCredentialRepository::class)->passkey($membre);
+        $annonces = $moi['announce_urls'] ?? [];
+        $test->assert('/moi : adresses d’annonce fournies au jeton de publication', is_array($annonces) && $annonces !== []);
+        $test->assert(
+            '/moi : chaque adresse porte la clé du compte',
+            $passkeyMembre !== '' && array_filter(
+                (array) $annonces,
+                static fn (mixed $url): bool => !is_string($url) || !str_ends_with($url, '/' . $passkeyMembre),
+            ) === [],
+        );
 
         $container->make(ApiContext::class)->bind($membre, []);
         $test->same('/moi : jeton sans portée signalé', false, $corps($container->make(V1Controller::class)->me())['token_can_upload'] ?? null);
