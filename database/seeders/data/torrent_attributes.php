@@ -38,7 +38,9 @@ $sourceVideo = [
     'required' => true,
     'values' => [
         'UHD BluRay', 'BluRay Remux', 'BluRay', 'BDRip', 'WEB-DL', 'WEBRip',
-        'HDTV', 'DVD', 'DVDRip', 'HDRip', 'SCR', 'TS / CAM',
+        // Pour une release « WEB » dont le nom ne dit pas DL ou Rip : choisir
+        // l'un des deux au hasard fausserait le classement.
+        'WEB (non précisé)', 'HDTV', 'DVD', 'DVDRip', 'HDRip', 'SCR', 'TS / CAM',
     ],
 ];
 
