@@ -82,8 +82,9 @@ trait TorrentListing
         $bindings += $advancedBindings;
 
         $orderBy = match ($sort) {
-            // Le tri par seeders suit les compteurs affichés, publics compris.
+            // Les tris par seeders et leechers suivent les compteurs affichés, publics compris.
             'seeders' => '(t.`seeders` + t.`public_seeders`) DESC, t.`created_at` DESC',
+            'leechers' => '(t.`leechers` + t.`public_leechers`) DESC, t.`created_at` DESC',
             'size' => 't.`size_bytes` DESC, t.`created_at` DESC',
             'name' => 't.`title` COLLATE utf8mb4_unicode_ci ASC',
             default => 'COALESCE(t.`published_at`, t.`created_at`) DESC, t.`id` DESC',

@@ -72,7 +72,7 @@ pour commenter, `torrent.download` pour le `.torrent`.
 | Méthode | Route | Rôle |
 |---|---|---|
 | GET | `/accueil` | Dernières sorties, exclusivités, messages non lus, 5 dernières conversations |
-| GET | `/torrents` | Recherche : `q`, `categorie`, `freeleech=1`, `exclusif=1`, `tri`, `seedeurs_min`, `page` |
+| GET | `/torrents` | Recherche : `q`, `categorie`, `freeleech=1`, `exclusif=1`, `tri` (`recent`, `seeders`, `leechers`, `size`, `name`), `seedeurs_min`, `page` |
 | GET | `/torrents/{id}` | Fiche : description (`description_html`), attributs, fichiers, captures, commentaires (`page`) |
 | POST | `/torrents/{id}/favori` | Ajoute ou retire des favoris (`favorite` dit l'état final) |
 | POST | `/torrents/{id}/commentaires` | `content` |

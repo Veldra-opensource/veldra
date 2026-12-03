@@ -350,6 +350,35 @@ return static function (TestRunner $test): void {
             true,
         );
 
+        // Tri par leechers : un torrent très demandé passe en tête, leechers
+        // des trackers publics compris, comme les compteurs affichés.
+        $demandeId = (int) $bySize['items'][1]['id'];
+        $avantLeech = $connection->selectOne(
+            'SELECT `leechers`, `public_leechers` FROM `torrents` WHERE `id` = :id',
+            ['id' => $demandeId],
+        );
+
+        try {
+            $connection->execute(
+                'UPDATE `torrents` SET `leechers` = 400, `public_leechers` = 600 WHERE `id` = :id',
+                ['id' => $demandeId],
+            );
+            $byLeechers = $browser->index(1, $userId, '', null, false, 'leechers');
+            $test->same('le tri par leechers met le plus demandé en tête', (int) $byLeechers['items'][0]['id'], $demandeId);
+            $test->assert(
+                'le tri par leechers est décroissant',
+                $byLeechers['items'][0]['leechers'] >= $byLeechers['items'][1]['leechers'],
+            );
+        } finally {
+            $connection->execute(
+                'UPDATE `torrents` SET `leechers` = :l, `public_leechers` = :p WHERE `id` = :id',
+                ['l' => (int) $avantLeech['leechers'], 'p' => (int) $avantLeech['public_leechers'], 'id' => $demandeId],
+            );
+        }
+
+        $test->same('tri leechers accepté par l\'URL', TorrentRequestFilters::sort('leechers'), 'leechers');
+        $test->same('tri inconnu ramené au défaut', TorrentRequestFilters::sort('ip'), 'recent');
+
         // --- Catégories et attributs ----------------------------------------
         // Les catégories sont plates : ce qui décrivait une release par des
         // branches (qualité, genre, source) est porté par des attributs, qui

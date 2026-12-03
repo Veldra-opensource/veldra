@@ -43,6 +43,7 @@ $periodOptions = [
 $sortOptions = [
     'recent' => 'Mise en ligne récente',
     'seeders' => 'Plus de seedeurs',
+    'leechers' => 'Plus de leechers',
     'size' => 'Plus gros',
     'name' => 'Nom',
 ];
