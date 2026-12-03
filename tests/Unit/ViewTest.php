@@ -45,6 +45,9 @@ return static function (TestRunner $test): void {
     $test->same('rendu reproductible', $html, $second);
     $test->assert('aucune balise style', !str_contains($html, '<style'));
     $test->assert('aucun script inline', preg_match('/<script(?![^>]*\ssrc=)/', $html) !== 1);
+    $test->assert('l’invitation à l’application Android est rendue', str_contains($html, 'data-app-invite'));
+    $test->assert('l’invitation reste fermée tant que le script n’a pas décidé', preg_match('/<dialog[^>]*data-app-invite[^>]*\sopen/', $html) !== 1);
+    $test->assert('l’invitation mène à la dernière version publiée', str_contains($html, 'https://github.com/Veldra-opensource/veldra-mobile/releases/latest'));
 
     $sidebarView = new View(dirname(__DIR__, 2) . '/views');
     $sidebar = $sidebarView->include('partials.sidebar', [

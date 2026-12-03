@@ -986,6 +986,16 @@ peut être rejouée une fois, sans second débit. Les réglages `mobile.*` se
 trouvent dans l'administration. Détail des
 routes : `docs/api-mobile.md`.
 
+Les visiteurs du site sur Android (téléphone ou tablette, hors WebView) se
+voient proposer l'application une fois, dans une fenêtre
+(`views/partials/app-invite.php`, `app-invite.js`) qui rappelle qu'elle est
+open source et se met à jour depuis GitHub, avec un lien vers la dernière
+version publiée (`Veldra-opensource/veldra-mobile`, Releases). La décision se
+prend dans le navigateur, à partir de l'agent utilisateur : le serveur ne lit
+ni ne garde rien (Zero Log). La réponse est mémorisée dans le `localStorage` :
+« Plus tard » (ou Échap) la fait taire 30 jours, le téléchargement un an. Rien
+n'est proposé sur iOS, faute d'APK, ni si le stockage local est refusé.
+
 L'API interne `/api/internal/*` reste réservée à la communication
 serveur-à-serveur avec Veldra Tracker (TRACKER_ENGINE.md).
 
