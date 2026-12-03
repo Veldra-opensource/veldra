@@ -61,4 +61,38 @@ final class VideoEmbed
 
         return null;
     }
+
+    /**
+     * Lecteur YouTube d'une ligne qui ne contient qu'un lien vers une vidéo :
+     * URL nue, `[texte](url)` ou miniature cliquable `[![alt](img)](url)`.
+     * C'est ainsi que les présentations de torrents proposent leur bande
+     * annonce. Seul YouTube est concerné : les autres plateformes restent
+     * réservées à la syntaxe explicite `![video](url)`.
+     *
+     * @param string $line Ligne déjà échappée par le rendu Markdown.
+     */
+    public static function youtubeFromLine(string $line): ?string
+    {
+        $patterns = [
+            '#^\s*(https?://\S+)\s*$#u',
+            '#^\s*\[[^\]\n]+\]\((https?://[^\s)]+)\)\s*$#u',
+            '#^\s*\[!\[[^\]\n]*\]\([^\s)]+\)\]\((https?://[^\s)]+)\)\s*$#u',
+        ];
+
+        foreach ($patterns as $pattern) {
+            if (preg_match($pattern, $line, $m) !== 1) {
+                continue;
+            }
+
+            foreach (self::PATTERNS['youtube'] as $youtube) {
+                if (preg_match($youtube, $m[1], $id) === 1) {
+                    return sprintf(self::EMBED['youtube'], $id[1]);
+                }
+            }
+
+            return null;
+        }
+
+        return null;
+    }
 }

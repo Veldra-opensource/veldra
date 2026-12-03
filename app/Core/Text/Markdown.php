@@ -27,6 +27,8 @@ namespace AtlasTorrent\Core\Text;
  *   largeur, `![alt](url =640x480)` pour les deux dimensions ;
  * - une vidéo n'est intégrée que pour les plateformes de VideoEmbed, via la
  *   syntaxe explicite `![video](url)` — sinon un lien sûr est affiché ;
+ *   exception : une ligne qui ne contient qu'un lien YouTube devient le
+ *   lecteur (une fois par vidéo, les suivantes restent des liens) ;
  * - les mentions ne sont transformées en lien que si elles figurent dans la
  *   liste fournie par l'appelant — une mention de membre inconnu reste du
  *   texte brut, sans lien mort.
@@ -101,6 +103,7 @@ final class Markdown
     {
         $lines = preg_split('/\R/u', $escaped) ?: [];
         $html = '';
+        $embedded = [];
         $count = count($lines);
 
         for ($i = 0; $i < $count; ++$i) {
@@ -201,6 +204,15 @@ final class Markdown
                 continue;
             }
 
+            $video = VideoEmbed::youtubeFromLine($line);
+
+            if ($video !== null && !isset($embedded[$video])) {
+                $embedded[$video] = true;
+                $html .= $this->videoFrame($video) . "\n";
+
+                continue;
+            }
+
             // Paragraphe : on regroupe les lignes suivantes non vides.
             $paragraph = [$this->inline($line, $knownUsernames)];
             $j = $i + 1;
@@ -212,6 +224,7 @@ final class Markdown
                 && str_starts_with($lines[$j], '&gt;')
                 === false
                 && preg_match('/^(?:#{1,3}\s+|[-*+]\s+|\d+\.\s+|\s*---\s*$)/u', $lines[$j]) !== 1
+                && VideoEmbed::youtubeFromLine($lines[$j]) === null
             ) {
                 $paragraph[] = $this->inline($lines[$j], $knownUsernames);
                 ++$j;
@@ -268,16 +281,14 @@ final class Markdown
             self::LINK_PATTERN,
             function (array $m) use (&$protected): string {
                 $index = count($protected);
-                $protected[] = $this->link($this->escape($m[1]), $this->escape($m[2]));
+                $protected[] = $this->link($this->emphasis($this->escape($m[1])), $this->escape($m[2]));
 
                 return "\x1A{$index}\x1A";
             },
             $line,
         );
 
-        $line = preg_replace('/\*\*(.+?)\*\*/u', '<strong>\1</strong>', $line);
-        $line = preg_replace('/\*([^*\n]+)\*/u', '<em>\1</em>', $line);
-        $line = preg_replace('/~~(.+?)~~/u', '<del class="markdown__del">\1</del>', $line);
+        $line = $this->emphasis($line);
 
         // URL nues.
         $line = preg_replace_callback(
@@ -351,10 +362,7 @@ final class Markdown
             $embed = VideoEmbed::embedUrl($url);
 
             if ($embed !== null) {
-                return sprintf(
-                    '<div class="markdown__video"><iframe class="markdown__video-frame" src="%s" title="Vidéo intégrée" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe></div>',
-                    $this->escape($embed),
-                );
+                return $this->videoFrame($embed);
             }
 
             // Plateforme inconnue : un lien reste toujours sûr.
@@ -393,6 +401,24 @@ final class Markdown
         return $this->isHttpUrl($url)
             ? $this->link($this->escape($label), $this->escape($url))
             : $this->escape($label);
+    }
+
+    /** Gras, italique et barré, y compris dans le texte d'un lien. */
+    private function emphasis(string $text): string
+    {
+        $text = preg_replace('/\*\*(.+?)\*\*/u', '<strong>\1</strong>', $text) ?? $text;
+        $text = preg_replace('/\*([^*\n]+)\*/u', '<em>\1</em>', $text) ?? $text;
+
+        return preg_replace('/~~(.+?)~~/u', '<del class="markdown__del">\1</del>', $text) ?? $text;
+    }
+
+    /** Lecteur intégré pour une URL déjà produite par VideoEmbed. */
+    private function videoFrame(string $embedUrl): string
+    {
+        return sprintf(
+            '<div class="markdown__video"><iframe class="markdown__video-frame" src="%s" title="Vidéo intégrée" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="no-referrer"></iframe></div>',
+            $this->escape($embedUrl),
+        );
     }
 
     private function isHttpUrl(string $url): bool
