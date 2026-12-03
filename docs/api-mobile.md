@@ -260,3 +260,54 @@ Les sujets indiquent `can_mark_solution` (auteur du sujet ou modérateur) et
 chaque message `reactions` (`like`, `helpful`, `thanks` : nombre et choix du
 membre) et `own`. Les fils de messages privés indiquent `owner`,
 `participants` et, par message, `can_edit`.
+
+## Roue de la fortune (exclusive à l'application)
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| GET | `/roue` | `available`, `seconds_left` (avant le prochain tour), `streak` (jours d'affilée), `spins`, `prizes` (cases et probabilités en %) |
+| POST | `/roue/tourner` | Tourne : `index` (case gagnée), `prize`, `message`, `achievements` (succès obtenus), `balance`, `wheel` (nouvel état). 429 si déjà tournée aujourd'hui |
+
+Un tour gratuit par compte et par jour (date de la base de données). La réservation du tour est atomique (`MobileWheelRepository::claimToday`), le tirage utilise `random_int` et le barème est public (`MobileWheelService::PRIZES`) :
+
+| Gain | Probabilité |
+|---|---|
+| 5 points | 38 % |
+| 10 points | 25 % |
+| 25 points | 15 % |
+| 50 points | 6 % |
+| 100 points | 2 % |
+| 1 Go d'upload crédité | 10 % |
+| 5 Go d'upload crédité | 3 % |
+| Freeleech personnel 24 h | 1 % |
+
+Gain moyen d'un tour : environ 18 points (upload au tarif de la boutique, freeleech au prix d'une journée), moins qu'une journée de seed d'un seul torrent. Les comptes sanctionnés ou en lecture seule n'y ont pas accès. Réglage : `mobile.wheel_enabled`. Aucun historique des gains n'est gardé : une ligne par membre (dernier jour, série, nombre de tours).
+
+## Succès de l'application
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| GET | `/succes` | Succès exclusifs à l'application : `slug`, `name`, `description`, `color`, `owned`, `awarded_at` |
+
+Ce sont des badges du site (visibles sur le profil), sans règle automatique : seul `MobileAchievementService` les décerne, après avoir constaté le fait côté serveur. Aucune route ne permet d'en réclamer un.
+
+| Succès | Condition |
+|---|---|
+| Dans la poche | Se connecter depuis l'application |
+| Sans clavier | Se connecter par QR code |
+| Réactif | Poser 10 réactions dans le chat depuis l'application |
+| Premier tour | Tourner la roue une première fois |
+| Fidèle au poste | Tourner la roue 7 jours d'affilée |
+| Coup de chance | Gagner le freeleech 24 h à la roue |
+| Deuxième souffle | Gagner une partie grâce à la seconde chance mobile |
+
+Les réponses de `/chat/messages/{id}/reaction` et des jeux portent un champ `achievements` (noms des succès tout juste obtenus) pour que l'application les annonce.
+
+## Rapport de bug
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| GET | `/rapport-bug` | `enabled` et limites |
+| POST | `/rapport-bug` | `title`, `description`, `steps`, `app_version`, `platform`, `device`, `screen`, `log` → 201 `{number, url}` |
+
+Le serveur crée une issue publique sur le dépôt de l'application avec son propre jeton (`GITHUB_BUG_REPORT_TOKEN`, droits « Issues » sur ce seul dépôt) : aucun jeton n'est dans l'application. L'issue ne contient ni pseudo ni identifiant ; adresses IP, e-mails, passkeys, jetons et paramètres de liens sont masqués côté serveur. Limite : 3 rapports par heure et 8 par jour et par compte. Rien n'est conservé sur le site.

@@ -16,6 +16,7 @@ final class UploadCreditRepository
 {
     public const SOURCE_SIGNUP = 'signup';
     public const SOURCE_SHOP = 'shop';
+    public const SOURCE_MOBILE_WHEEL = 'mobile_wheel';
 
     public function __construct(
         private readonly Connection $connection,

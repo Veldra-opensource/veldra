@@ -116,15 +116,24 @@ final class RatioDetailService
         }
 
         foreach ($this->credits?->forUser($userId) ?? [] as $credit) {
-            $boutique = $credit['source'] === UploadCreditRepository::SOURCE_SHOP;
+            $kind = match ($credit['source']) {
+                UploadCreditRepository::SOURCE_SHOP => 'shop',
+                UploadCreditRepository::SOURCE_MOBILE_WHEEL => 'wheel',
+                default => 'signup',
+            };
 
             $entries[] = [
-                'kind' => $boutique ? 'shop' : 'signup',
+                'kind' => $kind,
                 'date' => $credit['created_at'],
                 'since' => null,
-                'label' => $boutique ? 'Achat en boutique' : 'Crédit de bienvenue',
+                'label' => match ($kind) {
+                    'shop' => 'Achat en boutique',
+                    'wheel' => 'Roue de la fortune',
+                    default => 'Crédit de bienvenue',
+                },
                 'meta' => match (true) {
-                    $boutique && $credit['points'] !== null => number_format($credit['points'], 0, ',', ' ') . ' points convertis',
+                    $kind === 'shop' && $credit['points'] !== null => number_format($credit['points'], 0, ',', ' ') . ' points convertis',
+                    $kind === 'wheel' => 'gagné dans l’application mobile',
                     default => 'offert à l’inscription',
                 },
                 'link' => null,

@@ -99,7 +99,7 @@ $seed = (int) $totals['seedtime_seconds'];
                     <tr class="ranking-table__row">
                         <td class="ranking-table__cell ranking-table__cell--member">
                             <span class="ratio-table__kind ratio-table__kind--<?= e($entry['kind']) ?>">
-                                <?= e(['torrent' => 'Torrent', 'shop' => 'Boutique', 'signup' => 'Bienvenue'][$entry['kind']]) ?>
+                                <?= e(['torrent' => 'Torrent', 'shop' => 'Boutique', 'signup' => 'Bienvenue', 'wheel' => 'Roue'][$entry['kind']]) ?>
                             </span>
                             <?php if ($entry['link'] !== null) : ?>
                                 <a class="ranking-table__name" href="<?= e($entry['link']) ?>"><?= e($entry['label']) ?></a>

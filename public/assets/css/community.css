@@ -590,6 +590,7 @@
 
 .ratio-table__kind--shop,
 .ratio-table__kind--signup,
+.ratio-table__kind--wheel,
 .ratio-table__kind--migration {
     color: var(--color-accent);
 }

@@ -8,6 +8,7 @@ use AtlasTorrent\Controllers\Api\V1Controller;
 use AtlasTorrent\Core\Routing\Router;
 use AtlasTorrent\Controllers\Api\Mobile\MobileAdminController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileAuthController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileBugReportController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileCatalogController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileChatController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileForumController;
@@ -17,6 +18,7 @@ use AtlasTorrent\Controllers\Api\Mobile\MobileMessageController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileModerationController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileNotificationController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileReportController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileRewardController;
 use AtlasTorrent\Middleware\AuthenticateApiToken;
 use AtlasTorrent\Middleware\AuthenticateMobileSession;
 
@@ -161,6 +163,12 @@ $router->group(
             ->setName('api.mobile.games.reveal');
         $router->post('/jeux/{game:mines|tower}/encaisser', [MobileGameController::class, 'cashout'])
             ->setName('api.mobile.games.cashout');
+
+        $router->get('/roue', [MobileRewardController::class, 'wheel'])->setName('api.mobile.wheel');
+        $router->post('/roue/tourner', [MobileRewardController::class, 'spin'])->setName('api.mobile.wheel.spin');
+        $router->get('/succes', [MobileRewardController::class, 'achievements'])->setName('api.mobile.achievements');
+        $router->get('/rapport-bug', [MobileBugReportController::class, 'status'])->setName('api.mobile.bug-report');
+        $router->post('/rapport-bug', [MobileBugReportController::class, 'store'])->setName('api.mobile.bug-report.store');
 
         // Administration : chaque action revérifie permission et code secret
         // ressaisi (MobileGuard::requireAdmin), voir docs/api-mobile.md.

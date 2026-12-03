@@ -65,27 +65,28 @@ final class BadgeService
                 continue;
             }
 
-            if (!$this->badges->award($userId, (int) $badge['id'])) {
-                continue;
+            if ($this->deliver($userId, $badge)) {
+                $obtenus[] = (string) $badge['name'];
             }
-
-            $obtenus[] = (string) $badge['name'];
-
-            $prime = $this->reward($userId, (int) $badge['id'], (int) ($badge['reward_points'] ?? 0));
-
-            $this->notifier->notify(
-                $userId,
-                'badge',
-                $prime > 0
-                    ? sprintf('Badge obtenu : %s (+%d points)', (string) $badge['name'], $prime)
-                    : sprintf('Badge obtenu : %s', (string) $badge['name']),
-                '/profil',
-                subjectType: 'badge',
-                subjectId: (int) $badge['id'],
-            );
         }
 
         return $obtenus;
+    }
+
+    /**
+     * Décerne un badge sans règle automatique, désigné par son identifiant.
+     *
+     * Pour les badges que seul un événement précis peut mériter (succès de
+     * l'application mobile) : l'appelant a constaté le fait, ce service
+     * l'enregistre avec la même prime et la même notification qu'un autre.
+     *
+     * @return bool Vrai si le badge vient d'être obtenu, faux s'il l'était déjà.
+     */
+    public function grant(int $userId, string $slug): bool
+    {
+        $badge = $this->badges->findBySlug($slug);
+
+        return $badge !== null && $this->deliver($userId, $badge);
     }
 
     /**
@@ -111,6 +112,33 @@ final class BadgeService
             static fn (array $badge): array => $badge + ['owned' => $badge['awarded_at'] !== null],
             $this->badges->catalog($userId),
         );
+    }
+
+    /**
+     * Enregistre l'obtention, verse la prime et prévient le membre.
+     *
+     * @param array<string, mixed> $badge
+     */
+    private function deliver(int $userId, array $badge): bool
+    {
+        if (!$this->badges->award($userId, (int) $badge['id'])) {
+            return false;
+        }
+
+        $prime = $this->reward($userId, (int) $badge['id'], (int) ($badge['reward_points'] ?? 0));
+
+        $this->notifier->notify(
+            $userId,
+            'badge',
+            $prime > 0
+                ? sprintf('Badge obtenu : %s (+%d points)', (string) $badge['name'], $prime)
+                : sprintf('Badge obtenu : %s', (string) $badge['name']),
+            '/profil',
+            subjectType: 'badge',
+            subjectId: (int) $badge['id'],
+        );
+
+        return true;
     }
 
     /**

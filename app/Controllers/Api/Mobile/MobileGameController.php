@@ -12,6 +12,7 @@ use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Services\Games\GameCatalog;
 use AtlasTorrent\Services\Games\GameService;
 use AtlasTorrent\Services\Games\MobileGameBonus;
+use AtlasTorrent\Services\Mobile\MobileAchievementService;
 use AtlasTorrent\Services\Mobile\MobileGuard;
 
 /**
@@ -30,6 +31,7 @@ final class MobileGameController
         private readonly GameCatalog $catalog,
         private readonly MobileGameBonus $bonus,
         private readonly UserRepository $users,
+        private readonly MobileAchievementService $achievements,
     ) {
     }
 
@@ -107,6 +109,12 @@ final class MobileGameController
      */
     private function result(int $userId, array $resultat): Response
     {
+        $succes = [];
+
+        if ($resultat['ok'] && (int) $resultat['reward'] > 0 && !empty($resultat['data']['mobile_second_chance'])) {
+            $succes[] = $this->achievements->unlock($userId, MobileAchievementService::SECOND_CHANCE);
+        }
+
         return new JsonResponse([
             'ok' => (bool) $resultat['ok'],
             'message' => (string) $resultat['message'],
@@ -116,6 +124,7 @@ final class MobileGameController
             'cost' => (int) $resultat['cost'],
             'data' => (object) $resultat['data'],
             'balance' => $this->balance($userId),
+            'achievements' => array_values(array_filter($succes)),
         ], $resultat['ok'] ? 200 : 422);
     }
 
