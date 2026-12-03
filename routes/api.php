@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AtlasTorrent\Controllers\AppAuthorizationController;
 use AtlasTorrent\Controllers\Api\TorznabController;
 use AtlasTorrent\Controllers\Api\TorrentSubmissionController;
 use AtlasTorrent\Controllers\Api\V1Controller;
@@ -56,6 +57,11 @@ $router->group(
         $router->get('/torznab/download', [TorznabController::class, 'download'])->setName('api.v1.torznab.download');
     },
 );
+
+// Échange du code « Se connecter avec Veldra » contre un jeton : sans jeton ni
+// session, la preuve est le code à usage unique et le secret PKCE de
+// l'application qui a lancé la demande (AppAuthorizationService).
+$router->post('/api/v1/application/jeton', [AppAuthorizationController::class, 'exchange'])->setName('api.v1.app-token');
 
 // Application mobile (docs/API_MOBILE.md). La connexion est le seul point
 // d'entrée sans jeton : elle exige les trois facteurs, sous les mêmes limites

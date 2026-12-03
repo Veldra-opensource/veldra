@@ -41,6 +41,9 @@ final class VerifyCsrfToken implements Middleware
         // Vidage des caches après déploiement : appelé serveur à serveur,
         // authentifié par jeton (Authorization: Bearer), jamais par session.
         '/deploy-clear',
+        // Échange d'un code d'autorisation d'application : n'agit sur aucune
+        // session, la preuve est le code à usage unique et le secret PKCE.
+        '/api/v1/application/jeton',
     ];
 
     public function __construct(private readonly Csrf $csrf)
