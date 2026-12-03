@@ -50,6 +50,9 @@ final class RejectPreviewUser implements Middleware
 
         return str_starts_with($path, '/parametres/')
             || $path === '/parametres'
+            // Autoriser une application crée un jeton d'API, comme
+            // Paramètres › Accès : même interdiction.
+            || str_starts_with($path, '/application/')
             || $path === '/mot-de-passe-oublie'
             || $path === '/code-secret-oublie';
     }

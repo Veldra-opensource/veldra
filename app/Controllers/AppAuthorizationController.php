@@ -68,6 +68,12 @@ final class AppAuthorizationController extends Controller
         [$clientId, , $challenge] = $this->demande($request);
         $userId = $this->auth->id() ?? throw new ForbiddenException();
 
+        // Le compte de démonstration est partagé : il ne crée aucun jeton
+        // (RejectPreviewUser le refuse déjà, ceci double la garde).
+        if ($this->auth->user()?->isPreview === true) {
+            throw new ForbiddenException('Ce compte est en lecture seule.');
+        }
+
         if ($request->string('decision') !== 'accepter') {
             return $this->redirect('/application/refusee');
         }
