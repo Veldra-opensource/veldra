@@ -88,6 +88,28 @@ return static function (TestRunner $test): void {
     $trick = $markdown->render("![video](javascript:alert(1))");
     $test->assert('vidéo javascript: neutralisée', !str_contains($trick, 'javascript:'));
 
+    $test->suite('Markdown — bandes-annonces YouTube');
+
+    $trailer = $markdown->render(
+        "## Bande annonce\n"
+        . "[![0](https://img.youtube.com/vi/FeVuvNm0SsE/0.jpg)](https://www.youtube.com/watch?v=FeVuvNm0SsE)\n\n"
+        . "[**▶ Voir la bande annonce**](https://www.youtube.com/watch?v=FeVuvNm0SsE)",
+    );
+    $test->same('miniature cliquable : un seul lecteur', 1, substr_count($trailer, '<iframe'));
+    $test->assert('lecteur youtube-nocookie', str_contains($trailer, 'src="https://www.youtube-nocookie.com/embed/FeVuvNm0SsE"'));
+    $test->assert('même vidéo répétée : reste un lien', str_contains($trailer, 'href="https://www.youtube.com/watch?v=FeVuvNm0SsE"'));
+    $test->assert('gras dans le texte du lien', str_contains($trailer, '<strong>▶ Voir la bande annonce</strong>'));
+    $test->assert('miniature YouTube jamais chargée', !str_contains($trailer, 'img.youtube.com'));
+
+    $bare = $markdown->render("Avant\nhttps://youtu.be/dQw4w9WgXcQ\nAprès");
+    $test->same('URL nue seule sur sa ligne : lecteur', 1, substr_count($bare, '<iframe'));
+
+    $inline = $markdown->render("Regardez https://youtu.be/dQw4w9WgXcQ ici\nhttps://vimeo.com/123\n```\nhttps://youtu.be/dQw4w9WgXcQ\n```");
+    $test->same('lien dans une phrase, Vimeo nu, bloc de code : aucun lecteur', 0, substr_count($inline, '<iframe'));
+
+    $fake = $markdown->render("https://www.youtube.com.evil.example/watch?v=dQw4w9WgXcQ");
+    $test->same('faux domaine YouTube : aucun lecteur', 0, substr_count($fake, '<iframe'));
+
     $test->suite('VideoEmbed');
 
     $test->same('URL YouTube canonique', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', VideoEmbed::embedUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ'));

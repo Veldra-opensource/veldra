@@ -350,6 +350,12 @@ descriptions (Markdown, `app/Core/Text/Markdown.php`) et autorisées par
 `img-src`. Elles sont chargées sans referrer, mais ces hébergeurs voient l'IP
 du visiteur. Aucun autre hôte d'images n'est accepté.
 
+Même logique pour les bandes-annonces : une ligne qui ne contient qu'un lien
+YouTube (URL nue, lien texte ou miniature cliquable) devient un lecteur
+`https://www.youtube-nocookie.com/embed/<id>`, construit depuis l'identifiant
+seul et autorisé par `frame-src`. La miniature `img.youtube.com` n'est jamais
+chargée. Le lecteur ne charge rien avant d'être visible (`loading="lazy"`).
+
 ### HTTPS
 
 Obligatoire.
