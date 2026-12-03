@@ -41,6 +41,15 @@ final class VerifyCsrfToken implements Middleware
         // Vidage des caches après déploiement : appelé serveur à serveur,
         // authentifié par jeton (Authorization: Bearer), jamais par session.
         '/deploy-clear',
+        // Échange d'un code d'autorisation d'application : n'agit sur aucune
+        // session, la preuve est le code à usage unique et le secret PKCE.
+        '/api/v1/application/jeton',
+        // Ouverture du site par Veldra Upload : la preuve est un code à usage
+        // unique obtenu par jeton, et l'en-tête X-Veldra-Upload, qu'aucun
+        // formulaire ne peut poser (AppAuthorizationController::openSession).
+        '/application/ouvrir-session',
+        // Demande de ce code : authentifiée par jeton (Authorization: Bearer).
+        '/api/v1/application/session-site',
     ];
 
     public function __construct(private readonly Csrf $csrf)

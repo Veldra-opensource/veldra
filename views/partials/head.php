@@ -21,6 +21,10 @@ declare(strict_types=1);
     <?php // Jeton exposé une fois : les bascules du menu de thème s'enregistrent
           // en arrière-plan, sans passer par un formulaire. ?>
     <meta name="csrf-token" content="<?= e($csrfToken) ?>">
+    <?php // Signal public « connecté » : Veldra Upload le lit dans son
+          // navigateur intégré pour proposer la connexion automatique, sans
+          // jamais toucher aux formulaires ni aux cookies. Rien de secret. ?>
+    <meta name="veldra-session" content="<?= isset($currentUser) && $currentUser !== null ? 'connecte' : 'invite' ?>">
     <?php $nomDuSite = $siteName ?? 'Veldra'; ?>
     <title><?= e($title === null ? $nomDuSite : $title . ' — ' . $nomDuSite) ?></title>
 
