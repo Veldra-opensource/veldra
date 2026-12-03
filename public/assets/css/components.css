@@ -1081,14 +1081,15 @@
 
 /* --- Ratio et points près du compte ---------------------------------------- */
 
-/* Deux pastilles discrètes : le chiffre compte, le libellé s'efface. */
+/* Deux pastilles discrètes, aux arrondis de la recherche : le chiffre compte,
+   le libellé s'efface. */
 .account-stats {
     display: flex;
     align-items: center;
     gap: var(--space-1);
     padding: 2px;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-md);
     background-color: color-mix(in srgb, var(--color-surface-raised) 70%, transparent);
 }
 
@@ -1097,7 +1098,7 @@
     align-items: center;
     gap: var(--space-1);
     padding: 2px var(--space-2);
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-sm);
     color: var(--color-text);
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
@@ -1146,13 +1147,11 @@
         align-items: stretch;
         gap: 0;
         padding: 1px;
-        border-radius: var(--radius-md);
     }
 
     .account-stats__item {
         gap: 3px;
         padding: 0 var(--space-1);
-        border-radius: var(--radius-sm);
         font-size: 0.6875rem;
         line-height: 1.35;
     }
