@@ -98,6 +98,23 @@ return static function (TestRunner $test): void {
     $test->same('admin : restriction appliquée', 200, $appel('POST', '/api/mobile/v1/admin/membres/' . $membreId . '/restriction', ['level' => 1, 'reason' => 'test'], $jeton)->status());
     $test->same('restriction en base', 1, (int) $connection->scalar('SELECT `restriction_level` FROM `users` WHERE `id` = :id', ['id' => $membreId]));
     $test->same('admin : file des torrents', 200, $appel('GET', '/api/mobile/v1/admin/torrents', [], $jeton)->status());
+    // Fiche d'un torrent en attente : tout ce que l'auteur a fourni.
+    $enAttente = (int) $connection->scalar("SELECT `id` FROM `torrents` WHERE `status` = 'active' ORDER BY `id` LIMIT 1");
+
+    if ($enAttente > 0) {
+        $connection->execute("UPDATE `torrents` SET `status` = 'pending' WHERE `id` = :id", ['id' => $enAttente]);
+        $fiche = $appel('GET', '/api/mobile/v1/admin/torrents/' . $enAttente, [], $jeton);
+        $donnees = $json($fiche)['torrent'] ?? [];
+        $connection->execute("UPDATE `torrents` SET `status` = 'active' WHERE `id` = :id", ['id' => $enAttente]);
+        $test->same('admin : fiche d’un torrent en attente', 200, $fiche->status());
+        $test->assert('fiche : description, attributs, captures, fichiers, NFO, auteur', array_diff(
+            ['description_html', 'attributes', 'screenshots', 'files', 'nfo', 'uploader', 'tmdb_id', 'category_path'],
+            array_keys($donnees),
+        ) === []);
+        $test->same('fiche : un torrent déjà en ligne n’y est pas', 404, $appel('GET', '/api/mobile/v1/admin/torrents/' . $enAttente, [], $jeton)->status());
+        $test->same('fiche : refusée à un membre', 403, $appel('GET', '/api/mobile/v1/admin/torrents/' . $enAttente, [], $jetonMembre)->status());
+    }
+
     $test->same('admin : signalements', 200, $appel('GET', '/api/mobile/v1/admin/signalements', [], $jeton)->status());
     $test->same('admin : chat du staff', 200, $appel('POST', '/api/mobile/v1/admin/chat', ['content' => 'Test depuis le téléphone'], $jeton)->status());
     $test->assert('admin : message du staff relu', str_contains($appel('GET', '/api/mobile/v1/admin/chat', [], $jeton)->content(), 'Test depuis le téléphone'));

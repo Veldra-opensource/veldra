@@ -19,7 +19,25 @@ trait TorrentSearch
      */
     public function findActiveById(int $id, bool $hideAdult = false): ?array
     {
-        $where = "t.`id` = :id AND t.`status` = 'active'";
+        return $this->findWithStatus($id, 'active', $hideAdult);
+    }
+
+    /**
+     * Torrent en attente de validation, pour la fiche de modération.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findPendingById(int $id): ?array
+    {
+        return $this->findWithStatus($id, 'pending', false);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function findWithStatus(int $id, string $status, bool $hideAdult): ?array
+    {
+        $where = 't.`id` = :id AND t.`status` = :status';
 
         if ($hideAdult) {
             $where .= ' AND ' . implode(' ', $this->adultClause(true));
@@ -37,7 +55,7 @@ trait TorrentSearch
              LEFT JOIN `teams` tm ON tm.`id` = t.`team_id`
              WHERE ' . $where . '
              LIMIT 1',
-            ['id' => $id],
+            ['id' => $id, 'status' => $status],
         );
     }
     /**
@@ -152,9 +170,9 @@ trait TorrentSearch
      *
      * @return array{nfo: string, nfo_source: string|null}|null
      */
-    public function nfoOf(int $torrentId, bool $hideAdult = false): ?array
+    public function nfoOf(int $torrentId, bool $hideAdult = false, string $status = 'active'): ?array
     {
-        $where = "`id` = :id AND `status` = 'active' AND `nfo` IS NOT NULL";
+        $where = '`id` = :id AND `status` = :status AND `nfo` IS NOT NULL';
 
         if ($hideAdult) {
             $where .= ' AND ' . implode(' ', $this->adultClause(true, '`torrents`'));
@@ -162,7 +180,7 @@ trait TorrentSearch
 
         $row = $this->connection->selectOne(
             'SELECT `nfo`, `nfo_source` FROM `torrents` WHERE ' . $where,
-            ['id' => $torrentId],
+            ['id' => $torrentId, 'status' => $status],
         );
 
         return $row === null ? null : [
