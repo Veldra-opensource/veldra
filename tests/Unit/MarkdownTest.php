@@ -41,6 +41,17 @@ return static function (TestRunner $test): void {
     $test->assert('image sans texte d’un autre hôte devenue lien', str_contains($tmdb, '>https://example.com/photo.jpg</a>'));
     $test->assert('pas de syntaxe brute restante', !str_contains($tmdb, '!['));
 
+    $zup = $markdown->render(
+        "![](https://www.zupimages.net/viewer.php?id=26/44/9vxf.png)\n"
+        . "![Team](https://zupimages.net/up/26/44/9vxf.png)\n"
+        . "![x](https://zupimages.net.example.com/up/26/44/9vxf.png)\n"
+        . "![x](https://zupimages.net/viewer.php?id=26/44/9vxf.png&x=1)",
+    );
+    $test->same('visionneuse zupimages convertie en lien direct', 2, substr_count($zup, 'src="https://zupimages.net/up/26/44/9vxf.png"'));
+    $test->assert('jamais de visionneuse en src', !str_contains($zup, 'src="https://www.zupimages.net/viewer.php'));
+    $test->same('seules les images zupimages valides sont chargées', 2, substr_count($zup, '<img'));
+    $test->assert('image zupimages sans referrer', substr_count($zup, 'referrerpolicy="no-referrer"') === 2);
+
     $test->suite('Markdown — taille d’affichage');
 
     $sized = $markdown->render(

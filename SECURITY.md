@@ -344,10 +344,11 @@ Headers sécurité à activer :
 - Permissions-Policy
 
 Exception assumée à la règle « aucune ressource tierce » : les images
-`https://image.tmdb.org/t/p/…` sont affichées dans les descriptions
-(Markdown, `app/Core/Text/Markdown.php`) et autorisées par `img-src`. Elles
-sont chargées sans referrer, mais TMDB voit l'IP du visiteur. Aucun autre hôte
-d'images n'est accepté.
+`https://image.tmdb.org/t/p/…` et `https://zupimages.net/up/…` (le lien de
+visionneuse zupimages est converti en lien direct) sont affichées dans les
+descriptions (Markdown, `app/Core/Text/Markdown.php`) et autorisées par
+`img-src`. Elles sont chargées sans referrer, mais ces hébergeurs voient l'IP
+du visiteur. Aucun autre hôte d'images n'est accepté.
 
 ### HTTPS
 
