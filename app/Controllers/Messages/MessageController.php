@@ -150,6 +150,7 @@ final class MessageController extends Controller
             (int) $request->route('id'),
             (int) $this->auth->id(),
             $this->page($request, 'page'),
+            newestFirst: true,
         );
 
         return $this->render('messages.show', [
@@ -173,12 +174,8 @@ final class MessageController extends Controller
 
         $this->flash('success', 'Message envoyé.');
 
-        return $this->redirect(sprintf(
-            '/messages/%d?page=%d#message-%d',
-            $conversationId,
-            $this->inbox->pageCount($conversationId),
-            $messageId,
-        ));
+        // Le plus récent est en haut de la première page.
+        return $this->redirect(sprintf('/messages/%d#message-%d', $conversationId, $messageId));
     }
 
     /**
