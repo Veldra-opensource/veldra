@@ -128,6 +128,21 @@ final class TeamRepository extends Repository
     }
 
     /**
+     * Responsable actuel, s'il y en a un.
+     */
+    public function leaderId(int $teamId): ?int
+    {
+        $id = $this->connection->scalar(
+            'SELECT `user_id` FROM `team_members`
+             WHERE `team_id` = :team_id AND `role` = \'leader\'
+             ORDER BY `joined_at` LIMIT 1',
+            ['team_id' => $teamId],
+        );
+
+        return $id === null || $id === false ? null : (int) $id;
+    }
+
+    /**
      * Nombre de membres d'une team.
      */
     public function memberCount(int $teamId): int

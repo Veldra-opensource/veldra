@@ -273,10 +273,20 @@ return static function (TestRunner $test): void {
         $test->assert('le formulaire de personnalisation rend', str_contains($html, 'data-color-sync'));
         $test->assert('le formulaire propose les animations', str_contains($html, 'anim-card__mark--pulse'));
 
-        // La page d'adhésion : un nouveau membre rejoint, le service le reflète.
-        $teamService->join($slug, $userId);
+        // Adhésion : le membre demande, le responsable accepte.
+        $membership = new \AtlasTorrent\Services\Community\TeamMembershipService(
+            $teams,
+            new \AtlasTorrent\Repositories\TeamJoinRequestRepository($connection),
+            new \AtlasTorrent\Services\NotificationService(
+                new \AtlasTorrent\Repositories\NotificationRepository($connection),
+                $preferences,
+            ),
+        );
+        $membership->requestJoin($slug, $userId);
+        $test->assert('demander à rejoindre ne fait pas entrer', !$teamService->show($slug, $userId, 1)['isMember']);
+        $membership->accept($slug, $leaderId, $userId);
         $test->assert('un membre rejoint une équipe', $teamService->show($slug, $userId, 1)['isMember']);
-        $teamService->leave($slug, $userId);
+        $membership->leave($slug, $userId);
         $test->assert('un membre quitte une équipe', !$teamService->show($slug, $userId, 1)['isMember']);
 
         $html = $view->render('teams.create', [
