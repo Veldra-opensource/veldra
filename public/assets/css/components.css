@@ -1079,6 +1079,93 @@
     transform: rotate(180deg);
 }
 
+/* --- Ratio et points près du compte ---------------------------------------- */
+
+/* Deux pastilles discrètes, aux arrondis de la recherche : le chiffre compte,
+   le libellé s'efface. */
+.account-stats {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 2px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: color-mix(in srgb, var(--color-surface-raised) 70%, transparent);
+}
+
+.account-stats__item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color var(--duration-fast) var(--easing);
+}
+
+.account-stats__item:hover,
+.account-stats__item:focus-visible {
+    background-color: var(--color-surface-raised);
+}
+
+.account-stats__icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    stroke: currentcolor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.account-stats__value {
+    font-weight: 600;
+}
+
+.account-stats__label {
+    color: var(--color-text-muted);
+    font-size: 0.6875rem;
+}
+
+.account-stats__item--bon .account-stats__icon    { color: var(--color-success); }
+.account-stats__item--moyen .account-stats__icon  { color: var(--color-warning); }
+.account-stats__item--faible .account-stats__icon { color: var(--color-danger); }
+.account-stats__item--neutre .account-stats__icon { color: var(--color-text-muted); }
+.account-stats__item--points .account-stats__icon { color: var(--color-accent); }
+
+/* Sur mobile, les deux chiffres s'empilent sans libellé : la barre garde sa
+   place pour la recherche. */
+@media (max-width: 48rem) {
+    .account-stats {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        padding: 1px;
+    }
+
+    .account-stats__item {
+        gap: 3px;
+        padding: 0 var(--space-1);
+        font-size: 0.6875rem;
+        line-height: 1.35;
+    }
+
+    .account-stats__label {
+        display: none;
+    }
+
+    .account-stats__icon {
+        width: 0.75rem;
+        height: 0.75rem;
+    }
+}
+
 /* Sur écran étroit, seul l'avatar reste : le pseudo est déjà dans le menu. */
 @media (max-width: 48rem) {
     .account__identity {
@@ -1087,6 +1174,23 @@
 
     .search__shortcut {
         display: none;
+    }
+}
+
+/* Très petit écran : l'avatar seul signale le menu, la flèche cède sa place
+   au ratio et aux points. */
+@media (max-width: 24rem) {
+    .account__caret {
+        display: none;
+    }
+
+    .account__trigger {
+        padding-inline: 2px;
+    }
+
+    .account-stats__item {
+        padding-inline: 3px;
+        font-size: 0.625rem;
     }
 }
 

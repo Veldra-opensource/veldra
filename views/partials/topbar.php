@@ -85,6 +85,7 @@ $placeholder = 'Rechercher ' . implode(', ', $portees) . '…';
     </div>
 
     <div class="topbar__actions">
+        <?= $view->include('partials.account-stats', ['user' => $currentUser]) ?>
         <?= $view->include('partials.notifications') ?>
         <?= $view->include('partials.account-menu', [
             'user' => $currentUser,

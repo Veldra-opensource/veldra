@@ -17,6 +17,10 @@ final readonly class User
     /** Volume net qui fait varier le ratio d'une unité (10 Gio). */
     public const RATIO_UNIT_BYTES = 10_737_418_240;
 
+    /** Paliers d'appréciation du ratio : bon à partir de 1, à surveiller dès 0,4. */
+    public const RATIO_GOOD = 1.0;
+    public const RATIO_FAIR = 0.4;
+
     public function __construct(
         public int $id,
         public string $username,
