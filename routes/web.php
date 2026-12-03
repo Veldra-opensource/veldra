@@ -53,6 +53,7 @@ use AtlasTorrent\Controllers\Staff\TorrentDiagnosticController;
 use AtlasTorrent\Controllers\Staff\OwnerConsoleController;
 use AtlasTorrent\Controllers\StaffChatController;
 use AtlasTorrent\Controllers\StaffNoteController;
+use AtlasTorrent\Controllers\Auth\AccountSwitchController;
 use AtlasTorrent\Controllers\Auth\LoginController;
 use AtlasTorrent\Controllers\Auth\RecoveryController;
 use AtlasTorrent\Controllers\Auth\RegisterController;
@@ -134,6 +135,12 @@ $router->group(
 );
 
 $router->post('/connexion/deconnexion', [LoginController::class, 'logout'])->setName('logout');
+
+// Bouton « Switch » : plusieurs comptes connectés dans le même navigateur.
+$router->get('/comptes', [AccountSwitchController::class, 'index'])->setName('accounts');
+$router->post('/comptes/ajouter', [AccountSwitchController::class, 'add'])->setName('accounts.add');
+$router->post('/comptes/basculer', [AccountSwitchController::class, 'switch'])->setName('accounts.switch');
+$router->post('/comptes/retirer', [AccountSwitchController::class, 'remove'])->setName('accounts.remove');
 
 $router->group(
     ['middleware' => [RedirectIfAuthenticated::class]],
