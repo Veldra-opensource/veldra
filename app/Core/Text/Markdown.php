@@ -9,8 +9,8 @@ namespace AtlasTorrent\Core\Text;
  *
  * Le HTML entrant est échappé en premier : toute balise saisie par un membre
  * devient du texte, et les balises de sortie sont uniquement celles produites
- * ici. Aucun script n'est rendu ; la seule ressource externe autorisée est
- * l'image TMDB (SECURITY.md).
+ * ici. Aucun script n'est rendu ; les seules ressources externes autorisées
+ * sont les images TMDB et zupimages (SECURITY.md).
  *
  * Sous-ensemble supporté : titres, listes, citations, code (bloc et en ligne),
  * gras, italique, barré `~~texte~~`, liens `[texte](url)` ou URL nues http(s),
@@ -18,9 +18,11 @@ namespace AtlasTorrent\Core\Text;
  *
  * Règles média (SECURITY.md) :
  * - une image n'est rendue que si elle pointe vers une pièce jointe du forum
- *   (`/uploads/forum/…`) ou vers TMDB (`https://image.tmdb.org/t/p/…`, choix
- *   assumé pour les affiches et castings des présentations) — toute autre URL
- *   devient un simple lien ; une image TMDB est chargée sans referrer ;
+ *   (`/uploads/forum/…`), vers TMDB (`https://image.tmdb.org/t/p/…`) ou vers
+ *   zupimages (`https://zupimages.net/up/…`, ou son lien de visionneuse
+ *   `viewer.php?id=…`, converti en lien direct) — choix assumé pour les
+ *   présentations ; toute autre URL devient un simple lien ; une image tierce
+ *   est chargée sans referrer ;
  * - la taille d'affichage se choisit dans l'URL : `![alt](url =640)` pour une
  *   largeur, `![alt](url =640x480)` pour les deux dimensions ;
  * - une vidéo n'est intégrée que pour les plateformes de VideoEmbed, via la
@@ -36,6 +38,12 @@ final class Markdown
 
     /** Seul hôte d'images tiers autorisé : chemin TMDB d'image, sans requête ni fragment. */
     private const TMDB_IMAGE_PATTERN = '#^https://image\.tmdb\.org/t/p/[a-z0-9]{1,12}/[A-Za-z0-9_-]{1,64}\.(?:jpg|jpeg|png|webp|svg)$#u';
+
+    /**
+     * Image zupimages : lien direct (`/up/…`) ou visionneuse (`viewer.php?id=…`).
+     * Le groupe 1 porte le chemin `AA/SS/nom.ext`, seul élément repris.
+     */
+    private const ZUPIMAGES_PATTERN = '#^https?://(?:www\.)?zupimages\.net/(?:up/|viewer\.php\?id=)(\d{2}/\d{2}/[A-Za-z0-9_-]{1,64}\.(?:jpg|jpeg|png|gif|webp))$#Du';
 
     private const LINK_PATTERN = '#\[([^\]\n]+)\]\(((?:https?://)[^\s)\]]+)\)#u';
     private const IMAGE_PATTERN = '#!\[([^\]\n]*)\]\(([^\s)]+)(?:\s*=\s*(\d{1,4})(?:x(\d{1,4}))?)?\)#u';
@@ -358,10 +366,15 @@ final class Markdown
         // Les anciens messages contiennent encore le chemin d'origine.
         $url = preg_replace('#^/uploads/messages/(?=[a-f0-9]{32}\.webp$)#D', '/messages/attachments/', $url) ?? $url;
 
-        // Pièce jointe du site ou image TMDB, jamais un autre serveur tiers.
+        // Pièce jointe du site, image TMDB ou zupimages, jamais un autre
+        // serveur tiers. Une visionneuse zupimages devient son lien direct.
         $isLocal = preg_match('#^/(?:uploads/forum|messages/attachments)/[a-f0-9]{32}\.webp$#D', $url) === 1;
 
-        if ($isLocal || preg_match(self::TMDB_IMAGE_PATTERN, $url) === 1) {
+        if (preg_match(self::ZUPIMAGES_PATTERN, $url, $zup) === 1) {
+            $url = 'https://zupimages.net/up/' . $zup[1];
+        }
+
+        if ($isLocal || isset($zup[1]) || preg_match(self::TMDB_IMAGE_PATTERN, $url) === 1) {
             $size = '';
             $size .= $width !== null ? ' width="' . $width . '"' : '';
             $size .= $height !== null ? ' height="' . $height . '"' : '';

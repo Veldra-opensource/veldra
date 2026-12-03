@@ -87,9 +87,9 @@ return [
         "style-src 'self'",
         // blob: sert aux aperçus locaux avant envoi (captures d'écran de la
         // publication) : ces URL désignent un fichier choisi par le membre.
-        // image.tmdb.org : seul hôte d'images tiers, pour les affiches et
-        // castings des descriptions (SECURITY.md).
-        "img-src 'self' data: blob: https://image.tmdb.org",
+        // image.tmdb.org et zupimages.net : seuls hôtes d'images tiers, pour
+        // les affiches, castings et bannières des descriptions (SECURITY.md).
+        "img-src 'self' data: blob: https://image.tmdb.org https://zupimages.net https://www.zupimages.net",
         "font-src 'self'",
         "connect-src 'self'",
         "form-action 'self'",
