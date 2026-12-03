@@ -502,6 +502,9 @@ dernière visite » sont posés par `catalog-news.js` à partir d'une date gard�
 dans le `localStorage` du navigateur : le serveur n'enregistre aucune visite
 (Zero Log), le repère est donc propre à chaque appareil. Une visite se termine
 après 30 minutes sans ouvrir le catalogue.
+Le bouton « Tout marquer comme vu », à côté du compteur, fait de l'instant
+présent la nouvelle référence : les repères disparaissent sans recharger la
+page et ne reviennent qu'avec les torrents mis en ligne ensuite.
 
 ### Moteur de recherche du catalogue
 

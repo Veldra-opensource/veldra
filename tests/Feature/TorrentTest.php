@@ -927,6 +927,7 @@ return static function (TestRunner $test): void {
         $test->assert('la vue catalogue date chaque torrent', str_contains($html, 'class="torrent__date"'));
         $test->assert('la vue catalogue expose la date au repère de visite', str_contains($html, 'data-available-at="'));
         $test->assert('la vue catalogue propose le filtre de période', str_contains($html, 'name="periode"'));
+        $test->assert('la vue catalogue propose « Tout marquer comme vu »', str_contains($html, 'data-mark-seen'));
 
         $html = $view->render('torrents.show', [
             'title' => (string) $first['title'],
