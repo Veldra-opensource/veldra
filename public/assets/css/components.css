@@ -844,6 +844,12 @@
                 box-shadow var(--duration-fast) var(--easing);
 }
 
+/* La place du raccourci Ctrl K est réservée : un texte long s'arrête avant
+   au lieu de passer dessous. */
+.search:has(.search__shortcut) .search__input {
+    padding-inline-end: 4.5rem;
+}
+
 .search__input:focus {
     border-color: var(--color-primary);
     box-shadow: 0 0 0 3px var(--color-focus-ring);
@@ -1138,8 +1144,17 @@
 .account-stats__item--faible .account-stats__icon { color: var(--color-danger); }
 .account-stats__item--neutre .account-stats__icon { color: var(--color-text-muted); }
 .account-stats__item--points .account-stats__icon { color: var(--color-accent); }
+.account-stats__item--transfer .account-stats__icon { color: var(--color-text-muted); }
 
-/* Sur mobile, les deux chiffres s'empilent sans libellé : la barre garde sa
+/* Upload et download demandent de la largeur : sous 80rem, ils cèdent la
+   place à la recherche et restent à un clic, sur la page Ratio. */
+@media (max-width: 80rem) {
+    .account-stats__item--transfer {
+        display: none;
+    }
+}
+
+/* Sur mobile, ratio et points s'empilent sans libellé : la barre garde sa
    place pour la recherche. */
 @media (max-width: 48rem) {
     .account-stats {
@@ -1175,11 +1190,15 @@
     .search__shortcut {
         display: none;
     }
+
+    .search:has(.search__shortcut) .search__input {
+        padding-inline-end: var(--space-3);
+    }
 }
 
 /* Très petit écran : l'avatar seul signale le menu, la flèche cède sa place
    au ratio et aux points. */
-@media (max-width: 24rem) {
+@media (max-width: 25rem) {
     .account__caret {
         display: none;
     }

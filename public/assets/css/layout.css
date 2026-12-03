@@ -508,7 +508,7 @@ html[data-sidebar-collapsed] .sidebar__link:focus-visible .sidebar__tooltip {
     }
 }
 
-@media (max-width: 24rem) {
+@media (max-width: 25rem) {
     .topbar {
         gap: var(--space-1);
         padding-inline: var(--space-3);
