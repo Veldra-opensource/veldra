@@ -21,7 +21,10 @@ $view->start('content');
             droit.
         </p>
     </div>
-    <a class="button button--primary" href="/moderation/teams/creer">Nouvelle team</a>
+    <div class="page__header-actions">
+        <a class="button button--ghost" href="/moderation/teams/demandes">Demandes des membres</a>
+        <a class="button button--primary" href="/moderation/teams/creer">Nouvelle team</a>
+    </div>
 </header>
 
 <?php if ($teams === []) : ?>

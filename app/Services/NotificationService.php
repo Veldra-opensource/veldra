@@ -54,6 +54,12 @@ final class NotificationService
         'bonus.received' => ['label' => 'points bonus reçus', 'group' => 'compte', 'preference' => 'notify.bonus'],
         'shop.gift' => ['label' => 'don reçu', 'group' => 'compte', 'preference' => 'notify.gift'],
         'invitation.used' => ['label' => 'invitation utilisée', 'group' => 'compte', 'preference' => 'notify.invitation'],
+        // La réponse à une démarche du membre ne se coupe pas : sans elle, il
+        // ne saurait jamais si sa team a été créée ou pourquoi elle est refusée.
+        'team.request_accepted' => ['label' => 'team acceptée', 'group' => 'compte', 'preference' => null],
+        'team.request_refused' => ['label' => 'team refusée', 'group' => 'compte', 'preference' => null],
+        'team.join_request' => ['label' => 'demande d\'adhésion à votre team', 'group' => 'compte', 'preference' => null],
+        'team.join_accepted' => ['label' => 'adhésion à une team acceptée', 'group' => 'compte', 'preference' => null],
         // Le suivi d'un don réel ne se coupe pas : un membre qui a payé doit
         // savoir si son don a été encaissé ou refusé, quelles que soient ses
         // préférences d'affichage.
@@ -70,6 +76,7 @@ final class NotificationService
         // doit toujours remonter, quelles que soient les préférences.
         'torrent.submitted' => ['label' => 'torrent à valider', 'group' => 'moderation', 'preference' => null],
         'support.submitted' => ['label' => 'demande d\'aide reçue', 'group' => 'moderation', 'preference' => null],
+        'team.request_submitted' => ['label' => 'demande de team à examiner', 'group' => 'moderation', 'preference' => null],
 
         // --- Site ---
         'announcement' => ['label' => 'annonce officielle', 'group' => 'site', 'preference' => 'notify.announcement'],

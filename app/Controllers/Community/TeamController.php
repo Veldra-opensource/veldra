@@ -13,14 +13,16 @@ use AtlasTorrent\Core\Text\Slug;
 use AtlasTorrent\Core\View\View;
 use AtlasTorrent\Repositories\UserRepository;
 use AtlasTorrent\Services\AuthService;
+use AtlasTorrent\Services\Community\TeamMembershipService;
 use AtlasTorrent\Services\Community\TeamService;
 
 /**
- * Teams : liste, fiche, création (staff), adhésion et personnalisation.
+ * Teams : liste, fiche, création (staff) et personnalisation.
  *
- * La création est réservée au staff par la permission team.manage portée par
- * les middlewares des routes ; la personnalisation est réservée au
- * responsable de la team. Le contrôleur ne fait que valider, déléguer et
+ * La création directe est réservée au staff par la permission team.manage
+ * portée par les middlewares des routes (les membres passent par
+ * TeamRequestController) ; la personnalisation est réservée au responsable
+ * de la team, vérifiée par le service. Le contrôleur ne fait que valider, déléguer et
  * répondre.
  */
 final class TeamController extends Controller
@@ -34,6 +36,7 @@ final class TeamController extends Controller
         SessionStore $session,
         private readonly AuthService $auth,
         private readonly TeamService $teams,
+        private readonly TeamMembershipService $membership,
         private readonly UserRepository $users,
     ) {
         parent::__construct($view, $session);
@@ -52,12 +55,14 @@ final class TeamController extends Controller
     {
         $slug = (string) $request->route('slug');
         $page = max(1, $request->integer('page', 1) ?? 1);
-        $data = $this->teams->show($slug, (int) $this->auth->id(), $page);
+        $userId = (int) $this->auth->id();
+        $data = $this->teams->show($slug, $userId, $page);
 
         return $this->render('teams.show', [
             'title' => (string) $data['team']['name'],
             'active' => 'teams',
             ...$data,
+            ...$this->membership->viewerState((int) $data['team']['id'], $userId, $data['isLeader']),
         ]);
     }
 
@@ -178,24 +183,6 @@ final class TeamController extends Controller
         $this->flash('success', 'Team personnalisée.');
 
         return $this->redirect('/teams/' . $slug);
-    }
-
-    public function join(Request $request): Response
-    {
-        $this->teams->join((string) $request->route('slug'), (int) $this->auth->id());
-
-        $this->flash('success', 'Vous avez rejoint l\'team.');
-
-        return $this->back($request, '/teams');
-    }
-
-    public function leave(Request $request): Response
-    {
-        $this->teams->leave((string) $request->route('slug'), (int) $this->auth->id());
-
-        $this->flash('success', 'Vous avez quitté l\'team.');
-
-        return $this->back($request, '/teams');
     }
 
     private function nullable(string $value): ?string

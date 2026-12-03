@@ -37,6 +37,7 @@ final class ModerationController extends Controller
         private readonly ReportService $reports,
         private readonly HitAndRunRepository $hitAndRuns,
         private readonly TorrentPublishRepository $publications,
+        private readonly \AtlasTorrent\Repositories\TeamRequestRepository $teamRequests,
     ) {
         parent::__construct($view, $session);
     }
@@ -104,6 +105,17 @@ final class ModerationController extends Controller
         }
 
         if ($can('team.manage')) {
+            $demandesTeam = $this->teamRequests->pendingCount();
+
+            $modules[] = [
+                'id' => 'team-requests',
+                'url' => '/moderation/teams/demandes',
+                'label' => 'Demandes de team',
+                'icon' => 'users',
+                'description' => 'Vérifier qu\'une team demandée par un membre est bien la sienne, puis l\'ouvrir ou refuser.',
+                'badge' => $demandesTeam > 0 ? (string) $demandesTeam : null,
+            ];
+
             $modules[] = [
                 'id' => 'teams',
                 'url' => '/moderation/teams',

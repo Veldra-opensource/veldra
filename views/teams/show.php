@@ -10,6 +10,8 @@ declare(strict_types=1);
  * @var array<int, array<string, mixed>> $members
  * @var bool $isMember
  * @var bool $isLeader
+ * @var bool $hasRequested
+ * @var array<int, array<string, mixed>> $joinRequests
  * @var array<string, mixed> $torrents
  * @var callable(string): bool $can
  * @var string $csrfToken
@@ -24,6 +26,8 @@ $pages = (int) ($torrents['pages'] ?? 1);
 $total = (int) ($torrents['total'] ?? 0);
 $slug = (string) $team['slug'];
 $markClass = (string) ($team['animation_class'] ?? '');
+$hasRequested ??= false;
+$joinRequests ??= [];
 ?>
 <header class="page__header">
     <div class="team__head team__head--large">
@@ -49,10 +53,16 @@ $markClass = (string) ($team['animation_class'] ?? '');
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
                 <button class="button button--ghost button--small" type="submit">Quitter la team</button>
             </form>
+        <?php elseif ($hasRequested) : ?>
+            <span class="badge badge--neutral">Demande envoyée au responsable</span>
+            <form method="post" action="/teams/<?= e($slug) ?>/annuler-demande">
+                <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                <button class="button button--ghost button--small" type="submit">Annuler ma demande</button>
+            </form>
         <?php else : ?>
             <form method="post" action="/teams/<?= e($slug) ?>/rejoindre">
                 <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
-                <button class="button button--primary button--small" type="submit">Rejoindre la team</button>
+                <button class="button button--primary button--small" type="submit">Demander à rejoindre</button>
             </form>
         <?php endif; ?>
     </div>
@@ -75,6 +85,39 @@ $markClass = (string) ($team['animation_class'] ?? '');
         'value' => short_date($team['created_at'] ?? null),
     ]) ?>
 </section>
+
+<?php if ($isLeader && $joinRequests !== []) : ?>
+    <section class="card team-join-requests">
+        <header class="card__header">
+            <h2 class="card__title">Demandes d'adhésion</h2>
+        </header>
+
+        <ul class="member-list">
+            <?php foreach ($joinRequests as $candidat) : ?>
+                <li class="member">
+                    <?= $view->include('components.avatar', [
+                        'username' => (string) $candidat['username'],
+                        'path' => $candidat['avatar_path'] !== null ? (string) $candidat['avatar_path'] : null,
+                    ]) ?>
+                    <div class="member__body">
+                        <p class="member__name"><?= e($candidat['username']) ?></p>
+                        <p class="member__meta">Demande du <?= e(short_date($candidat['created_at'] ?? null)) ?></p>
+                    </div>
+                    <div class="member__actions">
+                        <form method="post" action="/teams/<?= e($slug) ?>/membres/<?= (int) $candidat['id'] ?>/accepter">
+                            <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                            <button class="button button--primary button--small" type="submit">Accepter</button>
+                        </form>
+                        <form method="post" action="/teams/<?= e($slug) ?>/membres/<?= (int) $candidat['id'] ?>/refuser">
+                            <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                            <button class="button button--ghost button--small" type="submit">Refuser</button>
+                        </form>
+                    </div>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </section>
+<?php endif; ?>
 
 <div class="team-layout">
     <section class="card">
@@ -101,6 +144,20 @@ $markClass = (string) ($team['animation_class'] ?? '');
                             </p>
                             <p class="member__meta">Membre depuis le <?= e(short_date($member['joined_at'] ?? null)) ?></p>
                         </div>
+                        <?php if ($isLeader && $member['role'] !== 'leader') : ?>
+                            <div class="member__actions">
+                                <form method="post" action="/teams/<?= e($slug) ?>/membres/<?= (int) $member['id'] ?>/responsable">
+                                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                                    <button class="button button--ghost button--small" type="submit"
+                                            data-confirm="Confier la team à <?= e($member['username']) ?> ? Vous redeviendrez simple membre.">Nommer responsable</button>
+                                </form>
+                                <form method="post" action="/teams/<?= e($slug) ?>/membres/<?= (int) $member['id'] ?>/retirer">
+                                    <input type="hidden" name="_token" value="<?= e($csrfToken) ?>">
+                                    <button class="button button--danger button--small" type="submit"
+                                            data-confirm="Retirer <?= e($member['username']) ?> de la team ?">Retirer</button>
+                                </form>
+                            </div>
+                        <?php endif; ?>
                     </li>
                 <?php endforeach; ?>
             </ul>

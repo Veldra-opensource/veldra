@@ -747,6 +747,38 @@ Créer des classements. Exemples :
 
 ---
 
+## Teams
+
+Une team regroupe les membres d'un groupe de release : ses torrents portent
+son nom, et elle peut être autorisée par le staff à publier sans validation.
+
+### Création sur demande
+
+- Tout membre peut demander l'ouverture de sa team (`/teams/demande`) : nom,
+  présentation, couleur, et **preuves** que la team est bien la sienne (liens
+  vers ses releases ou ses NFO, profil de membre de la team sur d'autres
+  trackers, explication de son rôle). Les preuves ne sont lues que par le staff.
+- Un nom est protégé dès le dépôt : impossible de demander une team qui existe
+  déjà sur le site ou un nom déjà en cours d'examen. Une seule demande en
+  attente par membre ; il peut la retirer.
+- Le staff (`team.manage`) traite la file `/moderation/teams/demandes` : les
+  liens des preuves y sont cliquables. Accepter crée la team et en nomme le
+  demandeur responsable ; refuser exige un motif, que le demandeur lit sur sa
+  page de demande. Les deux décisions sont notifiées et tracées au journal de
+  modération.
+- Le staff peut toujours créer une team directement (`/moderation/teams`).
+
+### Adhésion gérée par le responsable
+
+Rejoindre une team n'est pas libre : un membre peut publier sous le nom de sa
+team, entrer sans accord revenait à pouvoir signer ses releases. Le membre
+demande à rejoindre, le responsable accepte ou refuse depuis la fiche de la
+team. Le responsable peut aussi retirer un membre, passer la main à un autre,
+et personnaliser la team (nom affiché, présentation, couleur, animation). Il ne
+peut pas quitter la team tant qu'il y reste d'autres membres.
+
+---
+
 ## Événements communautaires
 
 ### Concours (implémenté)

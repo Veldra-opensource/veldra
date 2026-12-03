@@ -19,19 +19,23 @@ $view->start('content');
         <p class="page__subtitle">Des groupes de membres unis autour d'un même centre d'intérêt.</p>
     </div>
 
-    <?php if ($can('team.manage')) : ?>
-        <a class="button button--primary" href="/teams/creer">
-            <?= $view->include('components.icon', ['name' => 'plus', 'class' => 'button__icon']) ?>
-            Créer une team
-        </a>
-    <?php endif; ?>
+    <div class="page__header-actions">
+        <a class="button button--ghost" href="/teams/demande">Demander une team</a>
+
+        <?php if ($can('team.manage')) : ?>
+            <a class="button button--primary" href="/teams/creer">
+                <?= $view->include('components.icon', ['name' => 'plus', 'class' => 'button__icon']) ?>
+                Créer une team
+            </a>
+        <?php endif; ?>
+    </div>
 </header>
 
 <?php if ($teams === []) : ?>
     <?= $view->include('components.empty', [
         'icon' => 'users',
         'title' => 'Aucune team pour l\'instant',
-        'text' => 'Les teams seront ouvertes dès qu\'un membre du staff en créera une.',
+        'text' => 'Vous menez une team ? Demandez son ouverture : le staff la créera après vérification.',
     ]) ?>
 <?php else : ?>
     <div class="teams">

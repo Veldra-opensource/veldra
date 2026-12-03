@@ -48,6 +48,7 @@ use AtlasTorrent\Controllers\Staff\RolesController;
 use AtlasTorrent\Controllers\Staff\StatisticsController;
 use AtlasTorrent\Controllers\Staff\SupportController;
 use AtlasTorrent\Controllers\Staff\TeamModerationController;
+use AtlasTorrent\Controllers\Staff\TeamRequestModerationController;
 use AtlasTorrent\Controllers\Staff\TorrentDiagnosticController;
 use AtlasTorrent\Controllers\Staff\OwnerConsoleController;
 use AtlasTorrent\Controllers\StaffChatController;
@@ -65,6 +66,8 @@ use AtlasTorrent\Controllers\Community\RankingController;
 use AtlasTorrent\Controllers\Community\RewardController;
 use AtlasTorrent\Controllers\Community\ShopController;
 use AtlasTorrent\Controllers\Community\TeamController;
+use AtlasTorrent\Controllers\Community\TeamMembershipController;
+use AtlasTorrent\Controllers\Community\TeamRequestController;
 use AtlasTorrent\Controllers\Torrent\TorrentController;
 use AtlasTorrent\Controllers\Torrent\TorrentQueueController;
 use AtlasTorrent\Controllers\Torrent\TorrentScreenshotController;
@@ -445,7 +448,32 @@ $router->group(
         $router->get('/creer', [TeamController::class, 'create'])
             ->setName('teams.create')
             ->setMiddleware([RequireTeamManage::class]);
+        // Demande de team par un membre : même précaution, avant `/{slug}`.
+        $router->get('/demande', [TeamRequestController::class, 'create'])->setName('teams.request');
+        $router->post('/demande', [TeamRequestController::class, 'store'])->setName('teams.request.store');
+        $router->post('/demande/{id:\d+}/retirer', [TeamRequestController::class, 'withdraw'])
+            ->setName('teams.request.withdraw');
         $router->get('/{slug}', [TeamController::class, 'show'])->setName('teams.show');
+
+        // Adhésion : demande du membre, décision du responsable (vérifiée
+        // par TeamMembershipService, pas par une permission).
+        $router->post('/{slug}/rejoindre', [TeamMembershipController::class, 'join'])->setName('teams.join');
+        $router->post('/{slug}/annuler-demande', [TeamMembershipController::class, 'cancel'])->setName('teams.join.cancel');
+        $router->post('/{slug}/quitter', [TeamMembershipController::class, 'leave'])->setName('teams.leave');
+        $router->post('/{slug}/membres/{userId:\d+}/accepter', [TeamMembershipController::class, 'accept'])
+            ->setName('teams.members.accept');
+        $router->post('/{slug}/membres/{userId:\d+}/refuser', [TeamMembershipController::class, 'refuse'])
+            ->setName('teams.members.refuse');
+        $router->post('/{slug}/membres/{userId:\d+}/retirer', [TeamMembershipController::class, 'remove'])
+            ->setName('teams.members.remove');
+        $router->post('/{slug}/membres/{userId:\d+}/responsable', [TeamMembershipController::class, 'promote'])
+            ->setName('teams.members.leader');
+
+        // Personnalisation : réservée au responsable, vérifié par TeamService.
+        // Elle n'exige plus team.manage, sans quoi un membre devenu
+        // responsable par une demande acceptée ne pourrait rien modifier.
+        $router->get('/{slug}/personnaliser', [TeamController::class, 'edit'])->setName('teams.edit');
+        $router->post('/{slug}/modifier', [TeamController::class, 'update'])->setName('teams.update');
     },
 );
 
@@ -453,13 +481,8 @@ $router->group(
     ['prefix' => '/teams', 'middleware' => [RequireTeamManage::class]],
     static function (Router $router): void {
         $router->post('/stocker', [TeamController::class, 'store'])->setName('teams.store');
-        $router->get('/{slug}/personnaliser', [TeamController::class, 'edit'])->setName('teams.edit');
-        $router->post('/{slug}/modifier', [TeamController::class, 'update'])->setName('teams.update');
     },
 );
-
-$router->post('/teams/{slug}/rejoindre', [TeamController::class, 'join'])->setName('teams.join');
-$router->post('/teams/{slug}/quitter', [TeamController::class, 'leave'])->setName('teams.leave');
 
 // ─── Push (Web Push) ────────────────────────────────────────────────
 
@@ -741,6 +764,11 @@ $router->group(
     ['prefix' => '/moderation/teams', 'middleware' => [RequireTeamManage::class]],
     static function (Router $router): void {
         $router->get('/', [TeamModerationController::class, 'index'])->setName('moderation.teams');
+        $router->get('/demandes', [TeamRequestModerationController::class, 'index'])->setName('moderation.teams.requests');
+        $router->post('/demandes/{id:\d+}/accepter', [TeamRequestModerationController::class, 'accept'])
+            ->setName('moderation.teams.requests.accept');
+        $router->post('/demandes/{id:\d+}/refuser', [TeamRequestModerationController::class, 'refuse'])
+            ->setName('moderation.teams.requests.refuse');
         $router->get('/creer', [TeamModerationController::class, 'create'])->setName('moderation.teams.create');
         $router->post('/stocker', [TeamModerationController::class, 'store'])->setName('moderation.teams.store');
         $router->get('/{id:\d+}/modifier', [TeamModerationController::class, 'edit'])->setName('moderation.teams.edit');

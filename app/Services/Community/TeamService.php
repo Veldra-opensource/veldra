@@ -14,11 +14,11 @@ use AtlasTorrent\Repositories\TorrentRepository;
 use AtlasTorrent\Services\PreferenceService;
 
 /**
- * Teams : liste, détail, création, adhésion, personnalisation.
+ * Teams : liste, détail, création, personnalisation.
  *
- * La création est réservée au staff (permission team.manage, portée par le
- * middleware des routes) ; tout membre peut rejoindre ou quitter une team.
- * La personnalisation (nom, description, couleur, animation) est réservée au
+ * La création directe est réservée au staff (permission team.manage) ; les
+ * membres passent par une demande (TeamRequestService). L'adhésion est gérée
+ * par TeamMembershipService. La personnalisation (nom, description, couleur, animation) est réservée au
  * responsable. Les torrents d'une team sont listés avec les favoris du
  * visiteur résolus, comme dans le catalogue.
  */
@@ -141,20 +141,6 @@ final class TeamService
 
             return $teamId;
         });
-    }
-
-    public function join(string $slug, int $userId): void
-    {
-        $team = $this->teams->findBySlug($slug) ?? throw new NotFoundException();
-
-        $this->teams->addMember((int) $team['id'], $userId);
-    }
-
-    public function leave(string $slug, int $userId): void
-    {
-        $team = $this->teams->findBySlug($slug) ?? throw new NotFoundException();
-
-        $this->teams->removeMember((int) $team['id'], $userId);
     }
 
     /**
