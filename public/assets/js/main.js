@@ -12,6 +12,7 @@ import { applyDataDrivenStyles, initColorSync, initConfirmations, initDropdowns,
 import { initDashboard } from './dashboard.js';
 import { initForum } from './forum.js';
 import { initCommentVotes, initNfoModal, initTorrents } from './torrents.js';
+import { initCatalogNews } from './catalog-news.js';
 import { initRankings } from './rankings.js';
 import { initUpload } from './upload.js';
 import { initTmdbPanel } from './torrent-edit.js';
@@ -26,6 +27,7 @@ import { initLiveErrors } from './live-errors.js';
 import { initQuickHelp, initShortcutNav } from './quick-actions.js';
 import { initDonationModal } from './donation.js';
 import { initNotificationMarks } from './notifications.js';
+import { initAppInvite } from './app-invite.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     initTheme();
@@ -42,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initDashboard();
     initForum();
     initTorrents();
+    initCatalogNews();
     initNfoModal();
     initCommentVotes();
     initRankings();
@@ -59,4 +62,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initShortcutNav();
     initDonationModal();
     initNotificationMarks();
+    initAppInvite();
 });

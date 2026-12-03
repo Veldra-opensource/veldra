@@ -489,6 +489,20 @@ Fonctions :
 - seeders
 - uploader
 
+### Repères de nouveautés du catalogue
+
+Chaque torrent du catalogue affiche sa date de mise à disposition
+(`published_at`, la validation pour un torrent passé par la file, sinon
+`created_at`). Le formulaire propose une période : « Dernières 24 h »
+(`?periode=24h`) ou « 7 derniers jours » (`?periode=7j`), liste fermée
+validée par `TorrentRequestFilters::period()`.
+
+Le badge « Nouveau », le compteur et la ligne « Déjà en ligne lors de votre
+dernière visite » sont posés par `catalog-news.js` à partir d'une date gardée
+dans le `localStorage` du navigateur : le serveur n'enregistre aucune visite
+(Zero Log), le repère est donc propre à chaque appareil. Une visite se termine
+après 30 minutes sans ouvrir le catalogue.
+
 ### Moteur de recherche du catalogue
 
 La recherche du catalogue (`/torrents?q=…`) s'appuie sur un index FULLTEXT
@@ -594,6 +608,20 @@ déjà validée une fois puis repassée en attente après modification n'est pas
 concernée. Le hash d'un torrent en
 attente n'est visible de personne côté site ; le tracker l'accepte comme
 torrent « en attente » et n'expose rien tant que la fiche n'est pas en ligne.
+
+**Relances avant refus.** Une tâche cron (`seed-reminder`, tous les quarts
+d'heure) prévient l'auteur d'une publication en attente qui n'est pas en seed,
+1 h, 6 h, 12 h, 24 h, 36 h et 44 h après la publication (seuls les paliers
+antérieurs au refus automatique sont gardés). Notification
+`torrent.unseeded`, non désactivable, qui mène à « Vos envois en cours » et
+annonce l'échéance du refus. Anti-spam : une relance par palier et par
+publication ; une seule notification par auteur et par passe, qui regroupe
+ses publications concernées ; rien tant que la relance précédente n'est pas
+lue (le palier est alors considéré comme fait) ; au moins 3 h entre deux
+relances. Tracker muet : personne n'est relancé. La file de modération
+affiche « Auteur relancé · 3 h » à côté du badge « Pas encore en seed ». Les
+paliers atteints sont dans `torrent_seed_reminders` (une ligne par
+publication, supprimée avec elle).
 
 **Modification d'une publication.** Ce qui a été validé une fois peut être
 détourné ensuite (titre, catégorie, description) : quand **l'auteur** modifie
@@ -957,6 +985,16 @@ bénéficient d'une **seconde chance** décidée par le serveur
 peut être rejouée une fois, sans second débit. Les réglages `mobile.*` se
 trouvent dans l'administration. Détail des
 routes : `docs/api-mobile.md`.
+
+Les visiteurs du site sur Android (téléphone ou tablette, hors WebView) se
+voient proposer l'application une fois, dans une fenêtre
+(`views/partials/app-invite.php`, `app-invite.js`) qui rappelle qu'elle est
+open source et se met à jour depuis GitHub, avec un lien vers la dernière
+version publiée (`Veldra-opensource/veldra-mobile`, Releases). La décision se
+prend dans le navigateur, à partir de l'agent utilisateur : le serveur ne lit
+ni ne garde rien (Zero Log). La réponse est mémorisée dans le `localStorage` :
+« Plus tard » (ou Échap) la fait taire 30 jours, le téléchargement un an. Rien
+n'est proposé sur iOS, faute d'APK, ni si le stockage local est refusé.
 
 L'API interne `/api/internal/*` reste réservée à la communication
 serveur-à-serveur avec Veldra Tracker (TRACKER_ENGINE.md).

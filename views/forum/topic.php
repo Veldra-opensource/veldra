@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * @var AtlasTorrent\Core\View\View $view
  * @var array<string, mixed> $topic
- * @var array{items: array<int, mixed>, my_reactions: array<string, string>, subscribed: bool, first_unread_id: int|null, can_moderate: bool, page: int, pages: int} $thread
+ * @var array{items: array<int, mixed>, my_reactions: array<string, list<string>>, reaction_counts: array<string, array<string, int>>, subscribed: bool, first_unread_id: int|null, can_moderate: bool, page: int, pages: int} $thread
  * @var array<int, array{slug: string, name: string, category: string}> $moveTargets
  * @var AtlasTorrent\Models\User|null $currentUser
  * @var callable(string): bool $can
@@ -18,6 +18,7 @@ $view->start('content');
 
 $posts = $thread['items'];
 $myReactions = $thread['my_reactions'];
+$reactionCounts = $thread['reaction_counts'];
 $isLocked = (int) $topic['is_locked'] === 1;
 $currentUserId = $currentUser?->id;
 $canReply = $can('forum.reply');
@@ -214,6 +215,10 @@ $reactionDefs = [
                     <div class="post__reactions">
                         <?php if (!$isOwn) : ?>
                             <?php foreach ($reactionDefs as $reaction => $def) : ?>
+                                <?php
+                                $isMine = in_array($reaction, $myReactions[(string) $postId] ?? [], true);
+                                $reactionCount = $reactionCounts[(string) $postId][$reaction] ?? 0;
+                                ?>
                                 <form
                                     class="reaction-form"
                                     method="post"
@@ -224,15 +229,14 @@ $reactionDefs = [
                                     <input type="hidden" name="post_id" value="<?= e($postId) ?>">
                                     <input type="hidden" name="reaction" value="<?= e($reaction) ?>">
                                     <button
-                                        class="reaction <?= ($myReactions[(string) $postId] ?? null) === $reaction ? 'reaction--active' : '' ?>"
+                                        class="reaction <?= $isMine ? 'reaction--active' : '' ?>"
                                         type="submit"
                                         data-reaction
-                                        data-count="<?= e($post['like_count']) ?>"
-                                        aria-pressed="<?= ($myReactions[(string) $postId] ?? null) === $reaction ? 'true' : 'false' ?>"
+                                        aria-pressed="<?= $isMine ? 'true' : 'false' ?>"
                                     >
                                         <?= $view->include('components.icon', ['name' => $def['icon'], 'class' => 'reaction__icon']) ?>
                                         <?= e($def['label']) ?>
-                                        <span class="reaction__count" data-reaction-count><?= e($post['like_count']) ?></span>
+                                        <span class="reaction__count" data-reaction-count><?= e($reactionCount) ?></span>
                                     </button>
                                 </form>
                             <?php endforeach; ?>

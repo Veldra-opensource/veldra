@@ -1,0 +1,54 @@
+/**
+ * Repères de nouveautés du catalogue : badge « Nouveau », compteur et ligne
+ * de reprise posés par catalog-news.js d'après la dernière visite.
+ */
+
+.torrent__new {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-success) 18%, transparent);
+    color: var(--color-success);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.torrent__new[hidden],
+.catalog-bar__new[hidden] {
+    display: none;
+}
+
+.torrent--new {
+    border-color: color-mix(in srgb, var(--color-success) 45%, transparent);
+}
+
+.catalog-bar__new {
+    color: var(--color-success);
+    font-weight: 600;
+}
+
+.torrent__date {
+    white-space: nowrap;
+}
+
+/* Ligne de reprise : sépare ce qui est arrivé depuis la dernière visite de ce
+   qui était déjà là. Pleine largeur dans les trois présentations. */
+.catalog-divider {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-2) 0;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.catalog-divider::before,
+.catalog-divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px dashed var(--color-border);
+}

@@ -27,6 +27,7 @@ final class TorrentRepository extends Repository
         t.`description_rendered`, t.`size_bytes`, t.`file_count`, t.`seeders`,
         t.`leechers`, t.`times_completed`, t.`is_freeleech`, t.`is_exclusive`,
         t.`is_public`, t.`public_seeders`, t.`public_leechers`, t.`public_completed`, t.`created_at`,
+        COALESCE(t.`published_at`, t.`created_at`) AS `available_at`,
         t.`uploader_retired_at`, t.`tmdb_id`, t.`imdb_id`, t.`tvdb_id`, t.`show_uploader`,
         (t.`nfo` IS NOT NULL) AS `has_nfo`,
         c.`name` AS `category_name`, c.`slug` AS `category_slug`,
@@ -240,6 +241,14 @@ final class TorrentRepository extends Repository
         if (($filters['added_to'] ?? null) !== null) {
             $where[] = $table . '.`created_at` <= :added_to';
             $bindings['added_to'] = (string) $filters['added_to'];
+        }
+
+        if (($filters['published_within'] ?? null) !== null) {
+            // Calculé par la base plutôt qu'en PHP : NOW() et les dates
+            // stockées partagent le même fuseau, quelle que soit l'horloge web.
+            $where[] = 'COALESCE(' . $table . '.`published_at`, ' . $table . '.`created_at`)'
+                . ' >= NOW() - INTERVAL :published_within HOUR';
+            $bindings['published_within'] = (int) $filters['published_within'];
         }
 
         if (($filters['seeders_min'] ?? null) !== null) {

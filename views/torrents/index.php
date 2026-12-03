@@ -10,6 +10,7 @@ declare(strict_types=1);
  * @var string $viewMode Présentation choisie : cartes, liste ou galerie.
  * @var array<int, array{id: int, name: string, slug: string}> $allTags
  * @var list<string> $tagsChoisis Slugs des tags sélectionnés.
+ * @var string|null $periode Période de mise en ligne filtrée (24h, 7j).
  */
 
 $view->extend('layouts.app');
@@ -27,13 +28,20 @@ $attributeFilters = $browse['attributeFilters'] ?? [];
 $allTags = $allTags ?? [];
 $tagsChoisis = $tagsChoisis ?? [];
 $sort = (string) ($browse['sort'] ?? 'recent');
+$periode = $periode ?? null;
 $vue = in_array($viewMode ?? '', ['cartes', 'liste', 'galerie'], true) ? $viewMode : 'cartes';
 $page = (int) ($browse['page'] ?? 1);
 $pages = (int) ($browse['pages'] ?? 1);
 $activeSlug = $activeCategory !== null ? (string) $activeCategory['slug'] : null;
 
+$periodOptions = [
+    '' => 'Toutes les dates',
+    '24h' => 'Dernières 24 h',
+    '7j' => '7 derniers jours',
+];
+
 $sortOptions = [
-    'recent' => 'Ajout récent',
+    'recent' => 'Mise en ligne récente',
     'seeders' => 'Plus de seedeurs',
     'size' => 'Plus gros',
     'name' => 'Nom',
@@ -48,6 +56,7 @@ $filtres = [
     'freeleech' => $freeleechOnly ? '1' : null,
     'exclusif' => $exclusiveOnly ? '1' : null,
     'tri' => $sort,
+    'periode' => $periode,
     'attr' => $attributeFilters !== [] ? $attributeFilters : null,
     'tags' => $tagsChoisis !== [] ? $tagsChoisis : null,
     // Absente de l'URL en présentation par défaut : un lien partagé ne doit pas
@@ -138,6 +147,13 @@ $categoryUrl = static fn (string $slug): string => '/torrents?' . http_build_que
     <select class="field__input field__input--select" id="torrent-tri" name="tri">
         <?php foreach ($sortOptions as $value => $label) : ?>
             <option value="<?= e($value) ?>" <?= $sort === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+        <?php endforeach; ?>
+    </select>
+
+    <label class="sr-only" for="torrent-periode">Mis en ligne</label>
+    <select class="field__input field__input--select" id="torrent-periode" name="periode">
+        <?php foreach ($periodOptions as $value => $label) : ?>
+            <option value="<?= e($value) ?>" <?= (string) $periode === $value ? 'selected' : '' ?>><?= e($label) ?></option>
         <?php endforeach; ?>
     </select>
 
@@ -273,6 +289,9 @@ $presentations = [
 <div class="catalog-bar">
     <p class="catalog-bar__count">
         <?= e($browse['total'] ?? 0) ?> torrent<?= (int) ($browse['total'] ?? 0) > 1 ? 's' : '' ?>
+        <?php // Rempli par torrents.js : la dernière visite n'est connue que du
+              // navigateur, le serveur n'en garde aucune trace (Zero Log). ?>
+        <span class="catalog-bar__new" data-new-count hidden></span>
     </p>
 
     <nav class="viewswitch" aria-label="Présentation">
@@ -302,7 +321,9 @@ $presentations = [
         'text' => 'Modifiez vos filtres ou revenez plus tard : le catalogue s\'enrichit en continu.',
     ]) ?>
 <?php else : ?>
-    <div class="torrents torrents--<?= e($vue) ?>" data-hover-preview>
+    <div class="torrents torrents--<?= e($vue) ?>" data-hover-preview data-last-visit
+         <?= $sort === 'recent' && $page === 1 ? 'data-last-visit-mark' : '' ?>
+         <?= $page < $pages ? 'data-more-pages' : '' ?>>
         <?php foreach ($items as $torrent) : ?>
             <?= $view->include('partials.torrent-item', ['torrent' => $torrent, 'mode' => $vue]) ?>
         <?php endforeach; ?>

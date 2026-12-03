@@ -52,6 +52,7 @@ final class TorrentQueueController extends Controller
             'active' => 'torrent-queue',
             'items' => $file['items'],
             'seeds' => $file['seeds'],
+            'reminders' => $file['reminders'],
             'page' => $file['page'],
             'pages' => $file['pages'],
             'total' => $file['total'],
