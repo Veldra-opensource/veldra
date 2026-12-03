@@ -11,6 +11,7 @@ use AtlasTorrent\Core\Http\Request;
 use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Core\Security\RateLimiter;
 use AtlasTorrent\Core\Validation\Validator;
+use AtlasTorrent\Services\Messages\ConversationMembershipService;
 use AtlasTorrent\Services\Messages\MessageInboxService;
 use AtlasTorrent\Services\Messages\MessageService;
 use AtlasTorrent\Services\Mobile\MobileGuard;
@@ -33,7 +34,65 @@ final class MobileMessageController
         private readonly MessageService $messages,
         private readonly MessageInboxService $inbox,
         private readonly RateLimiter $limiter,
+        private readonly ConversationMembershipService $membership,
     ) {
+    }
+
+    /**
+     * Corrige un de ses messages (la suppression n'existe pas, comme sur le site).
+     */
+    public function edit(Request $request): Response
+    {
+        $userId = $this->guard->require(self::PERMISSION);
+        $data = Validator::make($request->all(), ['content' => MessageController::RULES_CONTENT])->validate();
+        $this->messages->editMessage((int) $request->route('id'), (int) $request->route('messageId'), $userId, (string) $data['content']);
+
+        return new JsonResponse(['ok' => true]);
+    }
+
+    public function search(Request $request): Response
+    {
+        $userId = $this->guard->require(self::PERMISSION);
+        $resultats = $this->inbox->search($userId, mb_substr(trim($request->string('q')), 0, 100));
+
+        return new JsonResponse([
+            'items' => array_map(static fn (array $r): array => [
+                'conversation_id' => (int) ($r['conversation_id'] ?? 0),
+                'subject' => (string) ($r['subject'] ?? ''),
+                'author' => (string) ($r['sender_name'] ?? ''),
+                'preview' => (string) ($r['preview'] ?? ''),
+                'created_at' => (string) ($r['created_at'] ?? ''),
+            ], $resultats['items']),
+        ]);
+    }
+
+    /**
+     * Actions sur une conversation, une par une comme les boutons du site :
+     * épingler, marquer non lu, archiver, désarchiver, quitter, renommer,
+     * ajouter, retirer, transférer. Les droits (propriétaire du groupe…)
+     * restent vérifiés par ConversationMembershipService.
+     */
+    public function action(Request $request): Response
+    {
+        $userId = $this->guard->require(self::PERMISSION);
+        $id = (int) $request->route('id');
+        $cible = (int) $request->string('user_id');
+        $message = null;
+
+        match ((string) $request->route('action')) {
+            'epingler' => $this->membership->setPinned($id, $userId, $request->string('etat') !== 'off'),
+            'non-lu' => $this->membership->markUnread($id, $userId),
+            'archiver' => $this->membership->archive($id, $userId),
+            'desarchiver' => $this->membership->unarchive($id, $userId),
+            'quitter' => $this->membership->leave($id, $userId),
+            'renommer' => $this->membership->rename($id, $userId, mb_substr(trim($request->string('subject')), 0, 190)),
+            'ajouter' => $message = $this->membership->addMember($id, $userId, mb_substr(trim($request->string('username')), 0, 32)),
+            'retirer' => $message = $this->membership->removeMember($id, $userId, $cible),
+            'transferer' => $message = $this->membership->transferOwnership($id, $userId, $cible),
+            default => throw new \AtlasTorrent\Core\Exceptions\NotFoundException(),
+        };
+
+        return new JsonResponse(['ok' => true, 'message' => $message]);
     }
 
     public function index(Request $request): Response

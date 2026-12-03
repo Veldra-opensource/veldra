@@ -121,6 +121,12 @@ final class MobilePresenter
             'title' => $title,
             'group' => (bool) $thread['is_group'],
             'members' => array_map(static fn (array $m): string => (string) $m['username'], $thread['members'] ?? []),
+            'participants' => array_map(static fn (array $m): array => [
+                'id' => (int) $m['user_id'],
+                'username' => (string) $m['username'],
+                'owner' => ($m['role'] ?? '') === 'owner',
+            ], $thread['members'] ?? []),
+            'owner' => (bool) ($thread['is_owner'] ?? false),
             'archived' => (bool) ($thread['is_archived'] ?? false),
         ] + $this->page($thread, static fn (array $m): array => [
             'id' => (int) $m['id'],
@@ -130,6 +136,7 @@ final class MobilePresenter
             'content' => (string) ($m['content'] ?? ''),
             'content_html' => (string) ($m['content_rendered'] ?? ''),
             'edited' => (bool) ($m['is_edited'] ?? false),
+            'can_edit' => (bool) ($m['can_edit'] ?? false),
             'read' => (bool) ($m['is_read'] ?? false),
             'created_at' => (string) ($m['created_at'] ?? ''),
         ]);
@@ -194,7 +201,10 @@ final class MobilePresenter
      * @param array<string, mixed> $thread Résultat de ForumBrowser::topic().
      * @return array<string, mixed>
      */
-    public function topic(array $topic, array $thread): array
+    /** Réactions du forum, dans l'ordre et avec les libellés du site. */
+    public const FORUM_REACTIONS = ['like' => 'J’aime', 'helpful' => 'Utile', 'thanks' => 'Merci'];
+
+    public function topic(array $topic, array $thread, int $userId = 0): array
     {
         $mine = (array) ($thread['my_reactions'] ?? []);
         $counts = (array) ($thread['reaction_counts'] ?? []);
@@ -207,6 +217,9 @@ final class MobilePresenter
             'locked' => (bool) ($topic['is_locked'] ?? false),
             'pinned' => (bool) ($topic['is_pinned'] ?? false),
             'subscribed' => (bool) ($thread['subscribed'] ?? false),
+            // Comme sur le site : l'auteur du sujet ou un modérateur désigne
+            // la meilleure réponse.
+            'can_mark_solution' => (int) ($topic['author_id'] ?? 0) === $userId || (bool) ($thread['can_moderate'] ?? false),
             'can_moderate' => (bool) ($thread['can_moderate'] ?? false),
             'solution_post_id' => $solution,
         ] + $this->page($thread, static fn (array $p): array => [
@@ -221,6 +234,14 @@ final class MobilePresenter
             // ne doivent ni gonfler ce compteur ni l'allumer.
             'likes' => (int) ($counts[(string) $p['id']]['like'] ?? 0),
             'liked' => in_array('like', (array) ($mine[(string) $p['id']] ?? []), true),
+            'reactions' => array_map(
+                static fn (string $type): array => [
+                    'count' => (int) ($counts[(string) $p['id']][$type] ?? 0),
+                    'mine' => in_array($type, (array) ($mine[(string) $p['id']] ?? []), true),
+                ],
+                array_combine(array_keys(self::FORUM_REACTIONS), array_keys(self::FORUM_REACTIONS)),
+            ),
+            'own' => (int) ($p['author_id'] ?? 0) === $userId,
             'first' => (bool) ($p['is_first'] ?? false),
             'solution' => (int) $p['id'] === $solution,
             'can_edit' => (bool) ($p['can_edit'] ?? false),

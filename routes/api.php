@@ -16,6 +16,7 @@ use AtlasTorrent\Controllers\Api\Mobile\MobileHitAndRunController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileMessageController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileModerationController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileNotificationController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileReportController;
 use AtlasTorrent\Middleware\AuthenticateApiToken;
 use AtlasTorrent\Middleware\AuthenticateMobileSession;
 
@@ -118,6 +119,16 @@ $router->group(
         $router->get('/messages/{id:\d+}', [MobileMessageController::class, 'show'])->setName('api.mobile.messages.show');
         $router->post('/messages/{id:\d+}/repondre', [MobileMessageController::class, 'reply'])
             ->setName('api.mobile.messages.reply');
+        $router->get('/messages/recherche', [MobileMessageController::class, 'search'])->setName('api.mobile.messages.search');
+        $router->post('/messages/{id:\d+}/messages/{messageId:\d+}/modifier', [MobileMessageController::class, 'edit'])
+            ->setName('api.mobile.messages.edit');
+        $router->post(
+            '/messages/{id:\d+}/{action:epingler|non-lu|archiver|desarchiver|quitter|renommer|ajouter|retirer|transferer}',
+            [MobileMessageController::class, 'action'],
+        )->setName('api.mobile.messages.action');
+
+        $router->get('/signaler', [MobileReportController::class, 'reasons'])->setName('api.mobile.report.reasons');
+        $router->post('/signaler', [MobileReportController::class, 'store'])->setName('api.mobile.report');
 
         $router->get('/forum', [MobileForumController::class, 'index'])->setName('api.mobile.forum');
         $router->get('/forum/recherche', [MobileForumController::class, 'search'])->setName('api.mobile.forum.search');
@@ -138,6 +149,8 @@ $router->group(
             ->setName('api.mobile.forum.reply');
         $router->post('/forum/sujets/{id:\d+}/messages/{postId:\d+}/aime', [MobileForumController::class, 'like'])
             ->setName('api.mobile.forum.like');
+        $router->post('/forum/sujets/{id:\d+}/messages/{postId:\d+}/reaction', [MobileForumController::class, 'react'])
+            ->setName('api.mobile.forum.react');
         $router->get('/forum/{slug:[a-z0-9-]+}', [MobileForumController::class, 'forum'])->setName('api.mobile.forum.show');
         $router->post('/forum/{slug:[a-z0-9-]+}/sujets', [MobileForumController::class, 'store'])
             ->setName('api.mobile.forum.store');
