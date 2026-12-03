@@ -10,6 +10,7 @@ use AtlasTorrent\Core\Http\Response;
 use AtlasTorrent\Core\Session\SessionStore;
 use AtlasTorrent\Core\View\View;
 use AtlasTorrent\Services\AuthService;
+use AtlasTorrent\Services\NotificationService;
 use AtlasTorrent\Services\ReportService;
 use AtlasTorrent\Services\Staff\StaffNoteService;
 
@@ -28,12 +29,15 @@ final class ReportQueueController extends Controller
         private readonly AuthService $auth,
         private readonly ReportService $reports,
         private readonly StaffNoteService $notes,
+        private readonly NotificationService $notifications,
     ) {
         parent::__construct($view, $session);
     }
 
     public function index(Request $request): Response
     {
+        $this->notifications->markQueueSeen((int) $this->auth->id(), 'report.submitted');
+
         return $this->render('reports.queue', [
             'title' => 'Signalements',
             'active' => 'reports',

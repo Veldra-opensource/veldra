@@ -8,6 +8,7 @@ use AtlasTorrent\Core\Config;
 use AtlasTorrent\Core\Text\Markdown;
 use AtlasTorrent\Repositories\MessageMemberRepository;
 use AtlasTorrent\Repositories\MessageRepository;
+use AtlasTorrent\Services\NotificationService;
 
 /**
  * Lecture de la messagerie : boîte de réception et fils de discussion.
@@ -25,6 +26,9 @@ final class MessageInboxService
         private readonly ConversationAccess $access,
         private readonly MessageMemberRepository $members,
         private readonly MessageRepository $messages,
+        // Optionnel et dernier : les tests construisent ce service par
+        // arguments positionnels.
+        private readonly ?NotificationService $notifications = null,
     ) {
     }
 
@@ -125,6 +129,9 @@ final class MessageInboxService
         if ($latestId > 0) {
             $this->members->markRead($conversationId, $userId, $latestId);
         }
+
+        // La conversation est lue : ses notifications aussi, et seulement elles.
+        $this->notifications?->markSeen($userId, 'conversation', $conversationId);
 
         return [
             'conversation' => $conversation,

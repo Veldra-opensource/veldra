@@ -18,6 +18,7 @@ use AtlasTorrent\Services\FreeleechService;
 use AtlasTorrent\Services\Messages\MessageInboxService;
 use AtlasTorrent\Services\Mobile\MobileGuard;
 use AtlasTorrent\Services\Mobile\MobilePresenter;
+use AtlasTorrent\Services\NotificationService;
 use AtlasTorrent\Services\Torrent\TorrentActionService;
 use AtlasTorrent\Services\Torrent\TorrentBrowser;
 use AtlasTorrent\Support\TorrentRequestFilters;
@@ -41,6 +42,7 @@ final class MobileCatalogController
         private readonly TorrentScreenshotController $screenshots,
         private readonly TorrentCategoryRepository $categories,
         private readonly FreeleechService $freeleech,
+        private readonly NotificationService $notifications,
     ) {
     }
 
@@ -106,6 +108,7 @@ final class MobileCatalogController
     {
         $userId = $this->guard->require('torrent.view');
         $detail = $this->browser->show((int) $request->route('id'), max(1, (int) $request->query('page', 1)), $userId);
+        $this->notifications->markSeen($userId, 'torrent', (int) $request->route('id'));
 
         return new JsonResponse([
             'torrent' => $this->present->torrentDetail($detail),

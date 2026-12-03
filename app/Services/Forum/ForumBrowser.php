@@ -13,6 +13,7 @@ use AtlasTorrent\Repositories\ForumPostRepository;
 use AtlasTorrent\Repositories\ForumSubscriptionRepository;
 use AtlasTorrent\Repositories\ForumTopicReadRepository;
 use AtlasTorrent\Repositories\ForumTopicRepository;
+use AtlasTorrent\Services\NotificationService;
 use AtlasTorrent\Services\PermissionService;
 
 /**
@@ -39,6 +40,7 @@ final class ForumBrowser
         private readonly ForumTopicReadRepository $reads,
         private readonly PermissionService $permissions,
         private readonly ForumRenderer $renderer,
+        private readonly ?NotificationService $notifications = null,
     ) {
     }
 
@@ -129,6 +131,9 @@ final class ForumBrowser
         if ($userId > 0 && $lastVisibleId > 0) {
             $this->reads->markRead($userId, $topicId, $lastVisibleId);
         }
+
+        // Réponses, mentions, meilleure réponse : le sujet est sous les yeux.
+        $this->notifications?->markSeen($userId, 'topic', $topicId);
 
         $hasEditAny = $this->permissions->has($userId, 'forum.edit_any');
         $hasEditOwn = $this->permissions->has($userId, 'forum.edit_own');

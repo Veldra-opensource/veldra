@@ -11,6 +11,7 @@ use AtlasTorrent\Core\Validation\Validator;
 use AtlasTorrent\Services\Mobile\MobileAdminPresenter;
 use AtlasTorrent\Services\Mobile\MobileGuard;
 use AtlasTorrent\Services\Mobile\MobilePresenter;
+use AtlasTorrent\Services\NotificationService;
 use AtlasTorrent\Services\ReportService;
 use AtlasTorrent\Services\Staff\AdminUserService;
 use AtlasTorrent\Services\Staff\StaffNoteService;
@@ -18,8 +19,8 @@ use AtlasTorrent\Services\Staff\UserNoteService;
 use AtlasTorrent\Services\Staff\WarningService;
 use AtlasTorrent\Services\Torrent\PendingQueueService;
 use AtlasTorrent\Services\Torrent\SwarmRefreshService;
-use AtlasTorrent\Services\Torrent\TorrentBrowser;
 use AtlasTorrent\Services\Torrent\TorrentActionService;
+use AtlasTorrent\Services\Torrent\TorrentBrowser;
 use AtlasTorrent\Services\Torrent\TorrentValidationService;
 
 /**
@@ -46,6 +47,7 @@ final class MobileModerationController
         private readonly UserNoteService $userNotes,
         private readonly TorrentBrowser $browser,
         private readonly MobilePresenter $catalog,
+        private readonly NotificationService $notifications,
     ) {
     }
 
@@ -53,7 +55,8 @@ final class MobileModerationController
 
     public function torrents(Request $request): Response
     {
-        $this->guard->requireAdmin('torrent.validate');
+        $staffId = $this->guard->requireAdmin('torrent.validate');
+        $this->notifications->markQueueSeen($staffId, 'torrent.submitted');
 
         return new JsonResponse($this->present->clean($this->queue->page(max(1, (int) $request->query('page', 1)), 25)));
     }
@@ -110,7 +113,8 @@ final class MobileModerationController
 
     public function reports(Request $request): Response
     {
-        $this->guard->requireAdmin('moderation.view_reports');
+        $staffId = $this->guard->requireAdmin('moderation.view_reports');
+        $this->notifications->markQueueSeen($staffId, 'report.submitted');
 
         return new JsonResponse($this->present->clean([
             'queue' => $this->reports->queue($request->string('statut', 'open'), max(1, (int) $request->query('page', 1))),
