@@ -27,6 +27,7 @@ import { initLiveErrors } from './live-errors.js';
 import { initQuickHelp, initShortcutNav } from './quick-actions.js';
 import { initDonationModal } from './donation.js';
 import { initNotificationMarks } from './notifications.js';
+import { initAppInvite } from './app-invite.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     initTheme();
@@ -61,4 +62,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initShortcutNav();
     initDonationModal();
     initNotificationMarks();
+    initAppInvite();
 });

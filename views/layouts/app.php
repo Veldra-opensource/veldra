@@ -88,6 +88,8 @@ $theme = ($prefs['theme'] ?? 'dark') === 'auto' ? 'dark' : (string) ($prefs['the
         <pre class="nfo" data-nfo-body tabindex="0"></pre>
     </dialog>
 
+    <?= $view->include('partials.app-invite') ?>
+
     <script src="<?= e(versioned_asset('/assets/js/main.js')) ?>" type="module"></script>
     <script src="<?= e(versioned_asset('/assets/js/registration-credentials.js')) ?>" type="module"></script>
     <?php $pushVersion = filemtime(__DIR__ . '/../../public/assets/js/push.js'); ?>
