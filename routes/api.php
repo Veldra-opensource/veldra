@@ -6,12 +6,14 @@ use AtlasTorrent\Controllers\Api\TorznabController;
 use AtlasTorrent\Controllers\Api\TorrentSubmissionController;
 use AtlasTorrent\Controllers\Api\V1Controller;
 use AtlasTorrent\Core\Routing\Router;
+use AtlasTorrent\Controllers\Api\Mobile\MobileAdminController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileAuthController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileCatalogController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileChatController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileForumController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileGameController;
 use AtlasTorrent\Controllers\Api\Mobile\MobileMessageController;
+use AtlasTorrent\Controllers\Api\Mobile\MobileModerationController;
 use AtlasTorrent\Middleware\AuthenticateApiToken;
 use AtlasTorrent\Middleware\AuthenticateMobileSession;
 
@@ -133,5 +135,52 @@ $router->group(
             ->setName('api.mobile.games.reveal');
         $router->post('/jeux/{game:mines|tower}/encaisser', [MobileGameController::class, 'cashout'])
             ->setName('api.mobile.games.cashout');
+
+        // Administration : chaque action revérifie permission et code secret
+        // ressaisi (MobileGuard::requireAdmin), voir docs/api-mobile.md.
+        $router->get('/admin', [MobileAdminController::class, 'index'])->setName('api.mobile.admin');
+        $router->post('/admin/verifier', [MobileAdminController::class, 'verify'])->setName('api.mobile.admin.verify');
+        $router->post('/admin/verrouiller', [MobileAdminController::class, 'lock'])->setName('api.mobile.admin.lock');
+        $router->get('/admin/chat', [MobileAdminController::class, 'staffChat'])->setName('api.mobile.admin.chat');
+        $router->post('/admin/chat', [MobileAdminController::class, 'staffChatSend'])->setName('api.mobile.admin.chat.send');
+        $router->post('/admin/chat/{id:\d+}/supprimer', [MobileAdminController::class, 'staffChatDelete'])
+            ->setName('api.mobile.admin.chat.delete');
+        $router->get('/admin/annonces', [MobileAdminController::class, 'announcements'])->setName('api.mobile.admin.announcements');
+        $router->post('/admin/annonces', [MobileAdminController::class, 'announcementStore'])
+            ->setName('api.mobile.admin.announcements.store');
+        $router->post('/admin/annonces/{id:\d+}/basculer', [MobileAdminController::class, 'announcementToggle'])
+            ->setName('api.mobile.admin.announcements.toggle');
+        $router->post('/admin/annonces/{id:\d+}/supprimer', [MobileAdminController::class, 'announcementDelete'])
+            ->setName('api.mobile.admin.announcements.delete');
+        $router->get('/admin/parametres', [MobileAdminController::class, 'settings'])->setName('api.mobile.admin.settings');
+        $router->post('/admin/parametres', [MobileAdminController::class, 'settingsUpdate'])
+            ->setName('api.mobile.admin.settings.update');
+
+        $router->get('/admin/torrents', [MobileModerationController::class, 'torrents'])->setName('api.mobile.admin.torrents');
+        $router->post('/admin/torrents/{id:\d+}/valider', [MobileModerationController::class, 'approve'])
+            ->setName('api.mobile.admin.torrents.approve');
+        $router->post('/admin/torrents/{id:\d+}/refuser', [MobileModerationController::class, 'reject'])
+            ->setName('api.mobile.admin.torrents.reject');
+        $router->get('/admin/signalements', [MobileModerationController::class, 'reports'])->setName('api.mobile.admin.reports');
+        $router->get('/admin/signalements/{id:\d+}', [MobileModerationController::class, 'report'])->setName('api.mobile.admin.report');
+        $router->post('/admin/signalements/{id:\d+}/cloturer', [MobileModerationController::class, 'closeReport'])
+            ->setName('api.mobile.admin.report.close');
+        $router->post('/admin/signalements/{id:\d+}/notes', [MobileModerationController::class, 'addReportNote'])
+            ->setName('api.mobile.admin.report.note');
+        $router->get('/admin/avertissements', [MobileModerationController::class, 'warnings'])->setName('api.mobile.admin.warnings');
+        $router->post('/admin/avertissements', [MobileModerationController::class, 'issueWarning'])
+            ->setName('api.mobile.admin.warnings.issue');
+        $router->post('/admin/avertissements/{id:\d+}/lever', [MobileModerationController::class, 'revokeWarning'])
+            ->setName('api.mobile.admin.warnings.revoke');
+        $router->get('/admin/membres', [MobileModerationController::class, 'users'])->setName('api.mobile.admin.users');
+        $router->get('/admin/membres/{id:\d+}', [MobileModerationController::class, 'user'])->setName('api.mobile.admin.user');
+        $router->post('/admin/membres/{id:\d+}/restriction', [MobileModerationController::class, 'restrict'])
+            ->setName('api.mobile.admin.user.restrict');
+        $router->post('/admin/membres/{id:\d+}/role', [MobileModerationController::class, 'role'])
+            ->setName('api.mobile.admin.user.role');
+        $router->post('/admin/membres/{id:\d+}/module', [MobileModerationController::class, 'moduleBan'])
+            ->setName('api.mobile.admin.user.module');
+        $router->post('/admin/membres/{id:\d+}/notes', [MobileModerationController::class, 'addUserNote'])
+            ->setName('api.mobile.admin.user.note');
     },
 );

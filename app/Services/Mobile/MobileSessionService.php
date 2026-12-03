@@ -30,6 +30,14 @@ final class MobileSessionService
     /** Préfixe reconnaissable, pour repérer un jeton égaré dans un fichier. */
     private const PREFIX = 'veldra_m_';
 
+    /**
+     * Durée d'une vérification du code secret pour l'administration mobile.
+     *
+     * 15 minutes, contre 12 heures sur le site : un téléphone déverrouillé se
+     * perd ou se prête plus facilement qu'un ordinateur.
+     */
+    public const ELEVATION_SECONDS = 900;
+
     public function __construct(
         private readonly MobileSessionRepository $sessions,
         private readonly SettingRepository $settings,
@@ -67,7 +75,7 @@ final class MobileSessionService
      * « Inconnu », « expiré » et « révoqué » ne sont pas distingués : la nuance
      * n'aiderait qu'un appelant illégitime.
      *
-     * @return array{id: int, user_id: int}|null
+     * @return array{id: int, user_id: int, elevated: bool}|null
      */
     public function resolve(#[SensitiveParameter] string $token): ?array
     {
@@ -78,6 +86,24 @@ final class MobileSessionService
         }
 
         return $this->sessions->activeByHash($this->fingerprint($token));
+    }
+
+    /**
+     * Autorise l'administration depuis cette session pendant ELEVATION_SECONDS.
+     *
+     * @return string Fin de l'autorisation (AAAA-MM-JJ HH:MM:SS).
+     */
+    public function elevate(int $sessionId, int $userId): string
+    {
+        $until = date('Y-m-d H:i:s', time() + self::ELEVATION_SECONDS);
+        $this->sessions->elevate($sessionId, $userId, $until);
+
+        return $until;
+    }
+
+    public function dropElevation(int $sessionId, int $userId): void
+    {
+        $this->sessions->dropElevation($sessionId, $userId);
     }
 
     public function close(int $sessionId, int $userId): void

@@ -34,7 +34,7 @@ abstract class RequirePermission implements Middleware
     public const TWO_FACTOR_TTL_SECONDS = 43200; // 12 h
 
     /** Préfixes de permissions dont l'exercice exige la fraîcheur du facteur. */
-    private const SENSITIVE_PREFIXES = ['admin.', 'moderation.', 'staff.', 'user.restrict', 'user.manage_roles'];
+    public const SENSITIVE_PREFIXES = ['admin.', 'moderation.', 'staff.', 'user.restrict', 'user.manage_roles'];
 
     public function __construct(
         protected readonly AuthService $auth,

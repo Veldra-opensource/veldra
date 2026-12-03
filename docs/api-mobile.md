@@ -164,3 +164,42 @@ Groupe « mobile » :
 |---|---|---|
 | `mobile.enabled` | 1 | Autorise la connexion et l'usage de l'application |
 | `mobile.session_days` | 30 | Durée de vie d'un jeton de session (1 à 365) |
+
+## Administration
+
+Le code de l'application est public : la sécurité de l'administration repose
+entièrement sur le serveur. Chaque route ci-dessous vérifie, à chaque appel :
+
+1. un jeton de session mobile valide (`AuthenticateMobileSession`) ;
+2. la **permission exacte** que le site exige pour la même action
+   (`MobileGuard::requireAdmin`), relue en base à chaque requête : un retrait
+   de droit prend effet immédiatement ;
+3. une **ressaisie du code secret** de moins de 15 minutes, propre à cette
+   session (`mobile_sessions.elevated_until`). Sans elle : `428`. C'est plus
+   strict que le site (12 h, et seulement pour les permissions sensibles).
+
+Après 5 codes faux en 15 minutes, la session mobile est fermée (`401`).
+Les réponses passent par `MobileAdminPresenter`, qui retire toute clé pouvant
+porter un secret (empreintes, passkey, jetons, adresses).
+
+Exclus volontairement de l'application : console du propriétaire (terminal,
+MySQL), maintenance, déploiement, suppression définitive de compte.
+
+| Méthode | Route | Permission |
+|---|---|---|
+| GET | `/admin` | un droit d'équipe ; modules accessibles et compteurs |
+| POST | `/admin/verifier` | `code` ; ouvre l'administration 15 minutes |
+| POST | `/admin/verrouiller` | referme l'administration |
+| GET / POST | `/admin/torrents`, `/admin/torrents/{id}/valider`, `/refuser` (`reason`) | `torrent.validate` |
+| GET | `/admin/signalements` (`statut`, `page`), `/admin/signalements/{id}` | `moderation.view_reports` |
+| POST | `/admin/signalements/{id}/cloturer` (`decision` handled/rejected, `resolution`) | `moderation.handle_reports` |
+| POST | `/admin/signalements/{id}/notes` (`note`) | `moderation.notes` |
+| GET / POST | `/admin/avertissements` (`username`, `level`, `reason`, `expires_at`), `/admin/avertissements/{id}/lever` | `moderation.warn` |
+| GET | `/admin/membres` (`q`, `etat`, `page`), `/admin/membres/{id}` | `admin.access` |
+| POST | `/admin/membres/{id}/restriction` (`level`, `reason`) | `user.restrict` |
+| POST | `/admin/membres/{id}/role` (`role_id`) | `user.manage_roles` |
+| POST | `/admin/membres/{id}/module` (`module`, `action` ban/unban, `reason`) | `admin.access` |
+| POST | `/admin/membres/{id}/notes` (`note`) | `admin.access` |
+| GET / POST | `/admin/chat` (`after` / `content`), `/admin/chat/{id}/supprimer` | `staff.chat` |
+| GET / POST | `/admin/annonces`, `/admin/annonces/{id}/basculer` (`action`), `/supprimer` | `admin.announcements` |
+| GET / POST | `/admin/parametres` (`reglages[clé]`) | `admin.settings` |

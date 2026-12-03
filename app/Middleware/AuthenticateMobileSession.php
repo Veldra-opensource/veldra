@@ -68,7 +68,7 @@ final class AuthenticateMobileSession
         }
 
         $this->limiter->hit($cle, 60);
-        $this->context->bindMobileSession($userId, $session['id'], MobileSessionService::SCOPE);
+        $this->context->bindMobileSession($userId, $session['id'], MobileSessionService::SCOPE, $session['elevated']);
 
         return $next($request);
     }

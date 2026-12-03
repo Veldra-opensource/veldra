@@ -27,6 +27,9 @@ final class ApiContext
     /** Session mobile présentée, quand la requête vient de l'application. */
     private ?int $mobileSessionId = null;
 
+    /** La session mobile a-t-elle ressaisi le code secret récemment ? */
+    private bool $mobileElevated = false;
+
     /**
      * @param array<int, string> $scopes Portées accordées au jeton présenté.
      */
@@ -39,10 +42,16 @@ final class ApiContext
     /**
      * Lie la requête à une session de l'application mobile.
      */
-    public function bindMobileSession(int $userId, int $sessionId, string $scope): void
+    public function bindMobileSession(int $userId, int $sessionId, string $scope, bool $elevated = false): void
     {
         $this->bind($userId, [$scope]);
         $this->mobileSessionId = $sessionId;
+        $this->mobileElevated = $elevated;
+    }
+
+    public function mobileElevated(): bool
+    {
+        return $this->userId !== null && $this->mobileSessionId !== null && $this->mobileElevated;
     }
 
     public function mobileSessionId(): ?int
