@@ -60,6 +60,7 @@ trait TorrentAdmin
         return $this->connection->select(
             'SELECT t.`id`, t.`title`, t.`status`, t.`is_public`, t.`is_freeleech`,
                     t.`size_bytes`, t.`seeders`, t.`leechers`, t.`created_at`,
+                    t.`public_seeders`, t.`public_leechers`,
                     c.`name` AS `category_name`,
                     u.`username` AS `uploader_name`
              FROM `torrents` t

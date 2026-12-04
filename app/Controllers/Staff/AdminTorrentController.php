@@ -16,6 +16,7 @@ use AtlasTorrent\Repositories\TorrentRepository;
 use AtlasTorrent\Services\AuthService;
 use AtlasTorrent\Services\PermissionService;
 use AtlasTorrent\Services\Staff\ModerationLogService;
+use AtlasTorrent\Services\Staff\AdminTorrentStats;
 use AtlasTorrent\Services\TrackerSyncService;
 
 /**
@@ -41,6 +42,7 @@ final class AdminTorrentController extends Controller
         private readonly PermissionService $permissions,
         private readonly ModerationLogService $log,
         private readonly TrackerSyncService $tracker,
+        private readonly AdminTorrentStats $stats,
     ) {
         parent::__construct($view, $session);
     }
@@ -55,7 +57,9 @@ final class AdminTorrentController extends Controller
         return $this->render('admin.torrents.index', [
             'title' => 'Torrents',
             'active' => 'admin-torrents',
-            'items' => $this->torrents->adminList($search, $status, self::PER_PAGE, ($page - 1) * self::PER_PAGE),
+            'items' => $this->stats->hydrate($this->torrents->adminList(
+                $search, $status, self::PER_PAGE, ($page - 1) * self::PER_PAGE,
+            )),
             'search' => $search,
             'statut' => $status,
             'page' => $page,
