@@ -113,6 +113,11 @@ return static function (TestRunner $test): void {
     $test->assert('pseudo insensible à la casse', $limit->exceeded('ALICE'));
     $test->assert('le flot ne prolonge pas le blocage', $limit->exceeded('alice'));
 
+    for ($i = 1; $i <= 4; ++$i) {
+        $test->assert('Connexion autorisée, numéro ' . $i, $limit->admit('Charlie'));
+    }
+    $test->assert('La cinquième connexion est refusée', !$limit->admit('CHARLIE'));
+
     $test->suite('Anti-scraper : pages du catalogue');
 
     $middleware = new ThrottleCatalog(

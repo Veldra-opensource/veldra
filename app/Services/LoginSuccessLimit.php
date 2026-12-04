@@ -44,6 +44,12 @@ final class LoginSuccessLimit
         return $this->limiter->tooManyAttempts($this->key($username), $this->maxPerWindow());
     }
 
+    /** Reserve a connection slot within the shared login quota. */
+    public function admit(string $username): bool
+    {
+        return $this->record($username) <= $this->maxPerWindow();
+    }
+
     public function maxPerWindow(): int
     {
         return max(1, (int) $this->config->get('security.success_limit.max_per_window', 6));

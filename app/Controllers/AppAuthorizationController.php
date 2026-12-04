@@ -226,9 +226,7 @@ final class AppAuthorizationController extends Controller
         }
 
         // Même plafond de connexions réussies que le formulaire (anti-scraper).
-        $this->successLimit->record($user->username);
-
-        if ($this->successLimit->exceeded($user->username)) {
+        if (!$this->successLimit->admit($user->username)) {
             $this->flash('warning', 'Trop de connexions réussies récemment. Réessayez dans un moment.');
 
             return $this->redirect('/connexion');

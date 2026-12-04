@@ -175,9 +175,7 @@ final class MobileAuthController
         // Même plafond anti-aspiration que la connexion web : un robot qui se
         // reconnecte en boucle est arrêté, quel que soit le client qu'il imite.
         if (!$isPreview) {
-            $this->successLimit->record($username);
-
-            if ($this->successLimit->exceeded($username)) {
+            if (!$this->successLimit->admit($username)) {
                 return $this->refus(429, 'trop_de_connexions', 'Trop de connexions réussies récemment. Réessayez dans un moment.');
             }
         }

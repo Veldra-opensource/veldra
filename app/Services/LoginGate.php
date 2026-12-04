@@ -87,9 +87,7 @@ final class LoginGate
         // fenêtre n'est pas repoussée par les tentatives suivantes : le flot ne
         // fait pas durer le blocage au-delà de l'heure d'origine.
         if (!$isPreview) {
-            $this->successLimit->record($username);
-
-            if ($this->successLimit->exceeded($username)) {
+            if (!$this->successLimit->admit($username)) {
                 throw new ForbiddenException('Trop de connexions réussies récemment. Réessayez dans un moment.');
             }
         }
