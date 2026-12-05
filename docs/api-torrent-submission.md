@@ -173,7 +173,7 @@ Hors `applied`, l’avertissement `tmdb_non_applique` est ajouté à `warnings`.
 | `422` | `champs_invalides` | détail par champ dans `fields` |
 | `422` | `envoi_invalide` | fichier illisible, attribut manquant, etc. (`message`) |
 | `429` | `trop_de_publications` | limite par minute atteinte ; en-tête `Retry-After` |
-| `429` | `trop_de_requetes` | limite générale de 120 requêtes par minute et par jeton |
+| `429` | `trop_de_requetes` | limite générale de 5 000 requêtes par minute et par compte ; partagée entre ses jetons, en-tête Retry-After |
 
 Un avertissement `captures_a_verifier`, `affiches_tmdb_a_verifier` ou `synchronisation_tracker_a_verifier` signale que la publication existe mais qu’une étape annexe a échoué : contrôlez la fiche plutôt que de renvoyer le fichier.
 
