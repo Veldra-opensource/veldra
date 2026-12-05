@@ -338,9 +338,8 @@ return static function (TestRunner $test): void {
     $test->same('synopsis long tronqué', 600, mb_strlen($edition[0]['summary']));
     $test->same('synopsis tronqué signé', true, str_ends_with($edition[0]['summary'], '…'));
 
-    // 12. TMDB ne trouve rien à cause du groupe en queue → la requête est
-    // raccourcie d'un mot, et l'année reste en paramètre dédié. Le service
-    // essaie d'abord avec l'année, puis sans, puis élague un mot à la fois.
+    // 12. Tout ce qui suit l'année est technique (balises, groupe) : la
+    // requête s'arrête à l'année, qui part en paramètre dédié.
     $http->clear();
     $http->respond('Coup%C3%A9+SUPPLY', '{"results":[]}');
     $http->respond('Coup%C3%A9', '{"results":[{"id":3,"title":"Tout est coupé",'
@@ -350,11 +349,20 @@ return static function (TestRunner $test): void {
     $reduit = $service->suggest('Tout.Est.Coupé.2024.1080p.SUPPLY.mkv', null);
     $appels = array_slice($http->urls, $avant);
 
+    $test->same('après l\'année : rien dans la requête', true, str_contains($appels[0] ?? '', 'query=Tout+Est+Coup%C3%A9&'));
+    $test->same('après l\'année : année en paramètre dédié', true, str_contains($appels[0] ?? '', 'primary_release_year=2024'));
+    $test->same('après l\'année : trouvé du premier coup', 1, count($appels));
+    $test->same('après l\'année : titre trouvé', 'Tout est coupé', $reduit[0]['title']);
+    $test->same('après l\'année : année du résultat', 2024, $reduit[0]['year']);
+
+    // 12 bis. Sans année, TMDB ne trouve rien à cause du groupe en queue →
+    // la requête est raccourcie d'un mot à la fois.
+    $avant = count($http->urls);
+    $sansAnnee = $service->suggest('Tout.Est.Coupé.1080p.SUPPLY.mkv', null);
+    $appels = array_slice($http->urls, $avant);
+
     $test->same('TMDB vide : requête d\'abord entière', true, str_contains($appels[0] ?? '', 'query=Tout+Est+Coup%C3%A9+SUPPLY'));
-    $test->same('TMDB vide : année en paramètre dédié', true, str_contains($appels[0] ?? '', 'primary_release_year=2024'));
-    $test->same('TMDB vide : essai sans année puis raccourcissement', 3, count($appels));
-    $test->same('TMDB vide : titre trouvé après raccourci', 'Tout est coupé', $reduit[0]['title']);
-    $test->same('TMDB vide : année du résultat', 2024, $reduit[0]['year']);
+    $test->same('TMDB vide : titre trouvé après raccourci', 'Tout est coupé', $sansAnnee[0]['title'] ?? null);
 
     // 13. Préfixe « [ site ] » en tête de release → retiré de la requête.
     $http->clear();

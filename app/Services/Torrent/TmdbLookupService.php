@@ -105,11 +105,16 @@ final class TmdbLookupService
     }
 
     /**
-     * Identifiant du premier résultat, null si rien, false si TMDB ne répond pas.
+     * Identifiant du résultat retenu, null si rien, false si TMDB ne répond pas.
      *
-     * Même stratégie que les suggestions du formulaire : l'année en paramètre
-     * dédié d'abord, puis sans elle, puis en retirant un mot de la fin à chaque
-     * essai (nom de groupe resté collé au titre).
+     * Même stratégie que les suggestions du formulaire : la requête entière,
+     * puis en retirant un mot de la fin à chaque essai (nom de groupe resté
+     * collé au titre). Ici, personne ne choisit dans une liste : la fiche
+     * retenue est publiée telle quelle. Quand le nom porte une année, chaque
+     * essai la passe donc en paramètre dédié, et les essais sans année
+     * n'acceptent qu'une œuvre sortie à un an près. Sans cela, « Green Room
+     * E » sans année renvoyait d'abord Soleil vert (1973), plus populaire,
+     * pour Green.Room.2016.
      */
     private function search(string $kind, string $release): int|false|null
     {
@@ -120,12 +125,24 @@ final class TmdbLookupService
         }
 
         $yearKey = $kind === 'tv' ? 'first_air_date_year' : 'primary_release_year';
-        $essais = $year !== null ? [[$query, $year]] : [];
+        $textes = [];
         $mots = preg_split('/\s+/', $query) ?: [];
 
         for ($i = 0; $i < 4 && $mots !== []; $i++) {
-            $essais[] = [implode(' ', $mots), null];
+            $textes[] = implode(' ', $mots);
             array_pop($mots);
+        }
+
+        $essais = [];
+
+        if ($year !== null) {
+            foreach ($textes as $texte) {
+                $essais[] = [$texte, $year];
+            }
+        }
+
+        foreach ($textes as $texte) {
+            $essais[] = [$texte, null];
         }
 
         foreach ($essais as [$texte, $annee]) {
@@ -141,10 +158,21 @@ final class TmdbLookupService
                 return false;
             }
 
-            $premier = $this->factory->results($reponse, 'results')[0] ?? null;
+            foreach ($this->factory->results($reponse, 'results') as $resultat) {
+                if (!is_numeric($resultat['id'] ?? null)) {
+                    continue;
+                }
 
-            if ($premier !== null && is_numeric($premier['id'] ?? null)) {
-                return (int) $premier['id'];
+                // TMDB a déjà filtré par année, ou le nom n'en donne pas.
+                if ($annee !== null || $year === null) {
+                    return (int) $resultat['id'];
+                }
+
+                $sortie = $this->factory->yearOf((string) ($resultat['release_date'] ?? $resultat['first_air_date'] ?? ''));
+
+                if ($sortie !== null && abs($sortie - $year) <= 1) {
+                    return (int) $resultat['id'];
+                }
             }
         }
 

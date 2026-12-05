@@ -132,7 +132,10 @@ final class UploadController extends Controller
                 'description' => $data['description'],
                 'is_freeleech' => $request->string('is_freeleech') === '1',
                 'is_exclusive' => $request->string('is_exclusive') === '1',
-                'attributes' => (array) ($input['attributes'] ?? []),
+                // Lu sur la requête : update() n'a pas de $input (c'est submit()
+                // qui en construit un pour l'API). Le lire ici vidait tous les
+                // attributs, et chaque groupe obligatoire était déclaré manquant.
+                'attributes' => (array) ($request->all()['attributes'] ?? []),
                 'nfo' => $this->readNfo($request),
                 'tmdb_id' => ($data['tmdb_id'] ?? '') === '' ? null : $data['tmdb_id'],
                 'imdb_id' => ($data['imdb_id'] ?? '') === '' ? null : $data['imdb_id'],
