@@ -131,6 +131,19 @@ return static function (TestRunner $test): void {
 
     $test->same('en-tête de repli accepté', $userId, $contexteBis->userId());
 
+    // Le quota global est de 5 000 requêtes par compte.
+    $limiter = new RateLimiter($cache);
+    $cle = 'api:' . $userId;
+    while ($limiter->attempts($cle) < 4999) {
+        $limiter->hit($cle, 60);
+    }
+    $test->same('requête 5000 acceptée', 200,
+        $middleware->handle($requete(['Authorization' => 'Bearer ' . $jeton]), $suivant)->status());
+    $limitee = $middleware->handle($requete(['Authorization' => 'Bearer ' . $jeton]), $suivant);
+    $test->same('requête 5001 limitée', 429, $limitee->status());
+    $test->same('quota annoncé', 5000, json_decode($limitee->content(), true)['limit_per_minute']);
+    $limiter->clear($cle);
+
     // --- Jeton révoqué -------------------------------------------------------
     foreach ($tokens->activeFor($userId) as $actif) {
         $tokens->revoke((int) $actif['id'], $userId);

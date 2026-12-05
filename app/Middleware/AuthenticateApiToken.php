@@ -26,8 +26,8 @@ use AtlasTorrent\Services\ApiTokenService;
  */
 final class AuthenticateApiToken
 {
-    /** Requêtes autorisées par minute et par jeton. */
-    private const PAR_MINUTE = 120;
+    /** Requêtes autorisées par minute et par compte. */
+    private const PAR_MINUTE = 5000;
 
     public function __construct(
         private readonly ApiTokenService $tokens,
@@ -50,14 +50,21 @@ final class AuthenticateApiToken
             return $this->refus(401, 'jeton_invalide', 'Ce jeton est inconnu ou révoqué.');
         }
 
-        // Limite par jeton et non par adresse : c'est le jeton qui identifie
-        // l'appelant, et deux applications derrière la même adresse ne doivent
-        // pas se pénaliser l'une l'autre.
+        // Quota partagé par les jetons du même compte, indépendamment de l'adresse IP.
         $userId = $resolved['user_id'];
         $cle = 'api:' . $userId;
 
         if ($this->limiter->tooManyAttempts($cle, self::PAR_MINUTE)) {
-            return $this->refus(429, 'trop_de_requetes', 'Trop de requêtes : réessayez dans une minute.');
+            return new Response(
+                json_encode([
+                    'error' => 'trop_de_requetes',
+                    'message' => 'Trop de requêtes : réessayez dans une minute.',
+                    'limit_per_minute' => self::PAR_MINUTE,
+                    'retry_after' => 60,
+                ], JSON_UNESCAPED_UNICODE) ?: '{}',
+                429,
+                ['Content-Type' => 'application/json; charset=utf-8', 'Retry-After' => '60'],
+            );
         }
 
         $this->limiter->hit($cle, 60);
