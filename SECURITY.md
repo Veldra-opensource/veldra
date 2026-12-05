@@ -224,6 +224,8 @@ Interdire :
 - stockage mot de passe navigateur côté serveur
 - session permanente non contrôlée
 
+La case facultative « Rester connecté » crée un jeton aléatoire distinct de la session, haché en base, avec une durée absolue de 30 jours. Le cookie est Host-only, Secure, HttpOnly et SameSite=Strict. La reconnexion GET renouvelle le jeton et la session, passe par les plafonds de connexion et la maintenance ; tout changement de secret invalide son empreinte. La déconnexion le révoque. Aucun historique ni IP n'est enregistré.
+
 ---
 
 ## MySQL / MariaDB Security

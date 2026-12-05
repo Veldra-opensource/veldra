@@ -41,6 +41,14 @@ final class LoginGate
     ) {
     }
 
+    public function allowRemembered(Request $request, \AtlasTorrent\Models\User $user): bool
+    {
+        return !$user->isPreview
+            && !$this->throttle->tooManyAttempts($user->username, $request)
+            && (!$this->maintenance->isMaintenance() || $this->permissions->has($user->id, 'admin.access'))
+            && $this->successLimit->admit($user->username);
+    }
+
     /**
      * Vérifie les trois facteurs et retourne l'identifiant du compte.
      *

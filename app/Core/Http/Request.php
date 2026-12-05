@@ -141,7 +141,8 @@ final class Request
 
     public function cookie(string $key, ?string $default = null): ?string
     {
-        return $this->cookies[$key] ?? $default;
+        $value = $this->cookies[$key] ?? $default;
+        return is_string($value) ? $value : $default;
     }
 
     /**

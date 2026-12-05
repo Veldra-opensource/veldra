@@ -146,6 +146,7 @@ final class AccountSwitchService
             unset($liste[array_key_first($liste)]);
         }
 
+        $this->auth->clearRememberedLogin();
         $this->session->flush();
         $this->auth->login($userId);
         $this->store($liste);

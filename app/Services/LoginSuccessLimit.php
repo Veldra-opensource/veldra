@@ -11,7 +11,7 @@ use AtlasTorrent\Core\Security\RateLimiter;
  * Plafonne la fréquence des connexions réussies (anti-scraper).
  *
  * Un bot qui aspire le catalogue passe nécessairement par le formulaire de
- * connexion à chaque tour — le site n'a pas de « rester connecté » — et
+ * connexion à chaque tour s’il ne conserve pas ses cookies, et
  * s'authentifie donc bien plus souvent qu'un humain (l'exemple type :
  * toutes les 15 minutes, 24 h/24).
  *

@@ -35,13 +35,9 @@ final class Session implements SessionStore
 
         session_name($this->config['name']);
 
-        // Cookie persistant : un cookie de session (lifetime 0) disparaît dès
-        // que le navigateur ferme son contexte, et l'utilisateur doit se
-        // reconnecter sans cesse. La sécurité reste assurée côté serveur par
-        // l'expiration après inactivité (SECURITY.md), qui elle ne dépend pas
-        // du client.
+        // La persistance facultative repose sur un jeton distinct, jamais sur le cookie de session.
         session_set_cookie_params([
-            'lifetime' => $this->config['lifetime'],
+            'lifetime' => 0,
             'path' => $this->config['path'],
             'domain' => $this->config['domain'],
             'secure' => $this->config['secure'],
@@ -74,7 +70,6 @@ final class Session implements SessionStore
         $this->started = true;
 
         $this->enforceIdleTimeout();
-        $this->slideExpiry();
         $this->ageFlash();
     }
 
@@ -195,33 +190,6 @@ final class Session implements SessionStore
         if (is_writable($path)) {
             session_save_path($path);
         }
-    }
-
-    /**
-     * Repousse l'expiration du cookie à chaque requête.
-     *
-     * Sans cela, le cookie expirerait à date fixe et déconnecterait un
-     * utilisateur actif en pleine navigation. La fenêtre glisse donc avec
-     * l'activité, exactement comme l'expiration côté serveur.
-     */
-    private function slideExpiry(): void
-    {
-        $lifetime = $this->config['lifetime'];
-
-        // À la création, session_start() vient déjà d'émettre le cookie : le
-        // renvoyer ferait doublon dans la réponse.
-        if ($lifetime <= 0 || headers_sent() || !isset($_COOKIE[session_name()])) {
-            return;
-        }
-
-        setcookie(session_name(), session_id(), [
-            'expires' => time() + $lifetime,
-            'path' => $this->config['path'],
-            'domain' => $this->config['domain'],
-            'secure' => $this->config['secure'],
-            'httponly' => true,
-            'samesite' => $this->config['samesite'],
-        ]);
     }
 
     /**

@@ -47,6 +47,7 @@ final class AuthService
         private readonly SettingRepository $settings,
         private readonly ?TrackerSyncService $trackerSync = null,
         private readonly ?UploadCreditRepository $credits = null,
+        private readonly ?RememberLoginService $remember = null,
     ) {
     }
 
@@ -216,6 +217,7 @@ final class AuthService
         // sans quoi un identifiant obtenu avant connexion resterait valide
         // (fixation de session).
         $this->session->regenerate();
+        $this->session->forget('__remember_proof');
         $this->session->put(self::SESSION_USER, $userId);
 
         // Le jeton CSRF suit la session : le conserver après changement de
@@ -223,8 +225,14 @@ final class AuthService
         $this->csrf->rotate();
     }
 
+    public function clearRememberedLogin(): void
+    {
+        $this->remember?->clear();
+    }
+
     public function logout(): void
     {
+        $this->remember?->clear();
         $this->session->destroy();
     }
 
@@ -240,7 +248,9 @@ final class AuthService
      */
     public function forget(): void
     {
+        $this->remember?->clear();
         $this->session->forget(self::SESSION_USER);
+        $this->session->forget('__remember_proof');
         $this->session->regenerate();
         $this->csrf->rotate();
     }

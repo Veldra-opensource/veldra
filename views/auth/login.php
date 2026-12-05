@@ -56,6 +56,10 @@ $view->start('content');
             'attributes' => ['inputmode' => 'numeric', 'maxlength' => 9, 'autocomplete' => 'off'],
         ]) ?>
 
+        <label class="field">
+            <span><input type="checkbox" name="remember" value="1"> Rester connecté pendant 30 jours</span>
+            <small>Uniquement sur un appareil personnel.</small>
+        </label>
         <button class="button button--primary button--block" type="submit">Se connecter</button>
     </form>
 

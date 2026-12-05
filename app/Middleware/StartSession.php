@@ -22,6 +22,9 @@ final class StartSession implements Middleware
         private readonly SessionStore $session,
         private readonly Csrf $csrf,
         private readonly View $view,
+        private readonly \AtlasTorrent\Services\AuthService $auth,
+        private readonly \AtlasTorrent\Services\RememberLoginService $remember,
+        private readonly \AtlasTorrent\Services\LoginGate $gate,
     ) {
     }
 
@@ -39,6 +42,27 @@ final class StartSession implements Middleware
         }
 
         $this->session->start();
+
+        $proof = $this->session->get('__remember_proof');
+        if (is_array($proof)) {
+            $id = $this->auth->id();
+            $stamp = $id === null ? null : $this->remember->stamp($id);
+            if ($stamp === null || ($proof['expires'] ?? 0) <= time()
+                || !hash_equals((string) ($proof['stamp'] ?? ''), $stamp)) {
+                $this->auth->forget();
+            }
+        }
+        if (!is_array($proof) && !$this->auth->check() && $request->method() === 'GET'
+            && !str_starts_with($request->path(), '/api/')
+            && !str_starts_with($request->path(), '/rss/')
+            && !in_array($request->path(), ['/application/ouvrir-session','/deploy-clear'], true)) {
+            $restored = $this->remember->restore($request, fn ($user): bool => $this->gate->allowRemembered($request, $user));
+            if ($restored !== null) {
+                $this->session->flush();
+                $this->auth->login($restored['user_id']);
+                $this->session->put('__remember_proof', $restored);
+            }
+        }
 
         $this->view->share('csrfToken', $this->csrf->token());
         $this->view->share('alert', $this->session->getFlash('alert'));

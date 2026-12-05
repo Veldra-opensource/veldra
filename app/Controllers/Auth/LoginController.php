@@ -31,6 +31,7 @@ final class LoginController extends Controller
         private readonly InvitationService $invitations,
         private readonly LoginGate $gate,
         private readonly SettingRepository $settingRepository,
+        private readonly \AtlasTorrent\Services\RememberLoginService $remember,
     ) {
         parent::__construct($view, $session);
     }
@@ -71,7 +72,11 @@ final class LoginController extends Controller
             return $this->reject($request, $refus->getMessage());
         }
 
+        $this->remember->clear();
         $this->auth->login($userId);
+        if ($request->string('remember') === '1') {
+            $this->remember->issue($userId);
+        }
 
         // La destination mémorisée avant redirection vers la connexion est un
         // chemin interne, jamais une URL complète.
