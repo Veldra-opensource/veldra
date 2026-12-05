@@ -98,6 +98,38 @@ ob_start();
 </section>
 
 <section class="card settings__card">
+    <h3 class="settings__section">Livres, BD et livres audio</h3>
+    <p class="settings__note">
+        Convention Veldra inspirée du nommage des releases, avec des points entre les
+        informations et le groupe d'origine en suffixe lorsqu'il est connu.
+        L'année est celle de l'édition publiée ; elle peut être omise si elle est inconnue.
+    </p>
+    <?= $view->include('wiki.partials.code', [
+        'code' => "Livre numérique
+  Auteur.Titre.2024.FRENCH.EPUB-GROUPE
+
+"
+            . "Bande dessinée
+  Auteur.Serie.T03.2024.FRENCH.CBZ-GROUPE
+
+"
+            . "BD intégrale
+  Auteur.Serie.Integrale.2024.FRENCH.PDF-GROUPE
+
+"
+            . "Livre audio
+  Auteur.Titre.2024.FRENCH.AUDIOBOOK.M4B-GROUPE",
+        'language' => 'text',
+        'label' => 'les exemples de nommage des livres',
+    ]) ?>
+    <ul class="wiki-list">
+        <li>Indiquez l'auteur, le titre, la langue et le format réel. Pour une BD, indiquez le tome ou l'intégrale si applicable.</li>
+        <li>Pour un livre audio, précisez le narrateur et la durée dans la description si disponibles.</li>
+        <li>Conservez le groupe original connu et omettez-le s'il est inconnu. Ne renseignez que les informations vérifiées.</li>
+    </ul>
+</section>
+
+<section class="card settings__card">
     <h3 class="settings__section">Ce qui fait accepter une publication</h3>
     <ul class="wiki-list">
         <li><strong>Les identifiants externes</strong> — IMDB, TMDB ou TVDB. Sans eux, Radarr et Sonarr ne retrouvent la release que par son titre, ce qui est bien plus fragile.</li>
