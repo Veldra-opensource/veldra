@@ -81,7 +81,7 @@ final class ReleaseNameParser
             // Codec vidéo
             'x264', 'x265', 'h264', 'h265', 'hevc', 'avc', 'av1', 'vp9', 'xvid', 'divx',
             // Codec audio
-            'truehd', 'tru-?hd', 'dts', 'ac3', 'eac3', 'aac', 'flac', 'mp3', 'opus',
+            'truehd', 'tru-?hd', 'dts', 'e-?ac-?3', 'ac-?3', 'aac', 'flac', 'mp3', 'opus',
             'ddp', 'dd\+?', 'atmos', 'sacd',
             // Plage dynamique
             'hdr10\+', 'hdr10', 'hdr', 'dolby', 'vision', 'dv', 'hlg', 'sdr', '10bits?', '8bits?',
@@ -114,9 +114,26 @@ final class ReleaseNameParser
 
         // Année — extraite puis retirée : TMDB l'accepte dans un paramètre dédié,
         // pas dans la requête de texte où elle fait chou blanc.
-        preg_match_all('/\b(?:19|20)\d{2}\b/', $title, $annees);
-        $year = $annees[0] === [] ? null : (int) end($annees[0]);
-        $title = preg_replace('/\b(?:19|20)\d{2}\b/', ' ', $title) ?? $title;
+        // Une release s'écrit « Titre.Année.balises-Groupe » : tout ce qui
+        // suit l'année est technique. On coupe donc à la dernière année quand
+        // un titre la précède — sinon un reste comme « E Dread » (de
+        // « E-AC3 » et « Dread-Team ») part dans la requête et TMDB répond
+        // par une œuvre sans rapport (Soleil vert pour Green Room).
+        preg_match_all('/\b(?:19|20)\d{2}\b/', $title, $annees, PREG_OFFSET_CAPTURE);
+        $year = null;
+
+        if ($annees[0] !== []) {
+            [$texte, $position] = end($annees[0]);
+            $year = (int) $texte;
+            $avant = substr($title, 0, $position);
+
+            if (trim(preg_replace('/[_.,\-()\[\]{}\s]+/', ' ', $avant) ?? '') !== '') {
+                // Une année plus tôt dans le nom fait partie du titre (« 1917 »).
+                $title = $avant;
+            } else {
+                $title = preg_replace('/\b(?:19|20)\d{2}\b/', ' ', $title) ?? $title;
+            }
+        }
 
         // Séparateurs → espaces
         $title = preg_replace('/[_.,\-()\[\]{}]+/', ' ', $title) ?? $title;
@@ -131,6 +148,12 @@ final class ReleaseNameParser
 
         // Collapse des espaces
         $title = preg_replace('/\s+/', ' ', trim($title)) ?? $title;
+
+        // Le nombre était le titre (« 2012.MULTi.1080p ») : on le rend à la
+        // requête plutôt que de chercher un texte vide.
+        if ($title === '' && $year !== null) {
+            return [(string) $year, null];
+        }
 
         return [mb_substr($title, 0, $maxChars), $year];
     }

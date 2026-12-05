@@ -136,6 +136,32 @@ return static function (TestRunner $test): void {
     $http->routes['search/movie'] = ['ok' => false, 'status' => 503, 'body' => ''];
     $test->same('TMDB en panne : indisponible', TmdbLookupService::UNAVAILABLE, $service->lookup(4, 'Encore.Un.Film', 'movie')['status']);
 
+    // --- Mauvaise œuvre retenue (Green Room → Soleil vert) ---------------------
+    // Le nom portait « E-AC3 » et « Dread-Team » : la requête devenait
+    // « Green Room E Dread », et l'essai « Green Room E » sans année renvoyait
+    // d'abord Soleil vert (1973), publié tel quel.
+    $http->routes = [];
+    $http->urls = [];
+    $http->routes['primary_release_year'] = $ok('{"results":[]}');
+    $http->routes['search/movie'] = $ok('{"results":['
+        . '{"id":12101,"title":"Soleil vert","release_date":"1973-04-19"},'
+        . '{"id":313922,"title":"Green Room","release_date":"2016-04-27"}]}');
+    $http->routes['movie/313922'] = $ok('{"id":313922,"title":"Green Room","release_date":"2016-04-27"}');
+    $http->routes['movie/12101'] = $ok('{"id":12101,"title":"Soleil vert","release_date":"1973-04-19"}');
+
+    $green = $service->lookup(20, 'Green.Room.2016.MULTi.VFF.1080p.BluRay.E-AC3-5.1.x265-Dread-Team', 'movie');
+
+    $test->same('balises et groupe après l\'année hors de la requête', true, str_contains($http->urls[0] ?? '', 'query=Green+Room&'));
+    $test->same('sans année côté TMDB : l\'œuvre de la bonne année est retenue', 313922, $green['id'] ?? null);
+
+    // Autre titre : le cache garde la réponse de la recherche précédente.
+    $http->routes['search/movie'] = $ok('{"results":[{"id":12101,"title":"Soleil vert","release_date":"1973-04-19"}]}');
+    $test->same(
+        'aucune œuvre de la bonne année : rien plutôt qu\'une fiche fausse',
+        TmdbLookupService::NOT_FOUND,
+        $service->lookup(21, 'Green.Hall.2016.MULTi.1080p-GRP', 'movie')['status'],
+    );
+
     $config->set('suggestions.tmdb.api_key', '');
     $test->same('sans clé : indisponible', TmdbLookupService::UNAVAILABLE, $service->lookup(5, 'Matrix', 'movie')['status']);
 };
